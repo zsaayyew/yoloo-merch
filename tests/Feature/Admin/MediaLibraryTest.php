@@ -58,6 +58,30 @@ class MediaLibraryTest extends TestCase
         Storage::disk('public')->assertMissing($media->path);
     }
 
+    public function test_media_that_is_still_used_cannot_be_deleted(): void
+    {
+        Storage::fake('public');
+
+        $media = Media::query()->create([
+            'path' => UploadedFile::fake()->image('jaket.jpg')->store('media', 'public'),
+            'original_name' => 'jaket.jpg',
+            'mime_type' => 'image/jpeg',
+            'size' => 1024,
+        ]);
+
+        $item = GalleryItem::query()->create(['title' => 'Jaket Komunitas', 'is_published' => true]);
+        app(MediaLibrary::class)->attach($item, 'image', $media);
+
+        $this->actingAs($this->makeUser())
+            ->delete(route('admin.media.destroy', $media))
+            ->assertRedirect(route('admin.media.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('media', ['id' => $media->id]);
+        Storage::disk('public')->assertExists($media->path);
+        $this->assertSame(1, $media->usages()->count());
+    }
+
     public function test_media_rejects_unsupported_file_types(): void
     {
         Storage::fake('public');

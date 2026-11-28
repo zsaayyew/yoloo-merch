@@ -86,10 +86,20 @@ class MediaController extends Controller
     }
 
     /**
-     * Remove the given media and its file.
+     * Remove the given media and its file (ADM-FR-008).
+     *
+     * Berkas yang masih dipakai konten, produk, atau galeri tidak boleh dihapus
+     * agar halaman publik tidak kehilangan gambarnya. Pemakaian dilepas lebih
+     * dulu lewat form pemiliknya, atau berkasnya diganti lewat `replaceFile()`.
      */
     public function destroy(Media $media): RedirectResponse
     {
+        if ($media->isUsed()) {
+            return redirect()
+                ->route('admin.media.index')
+                ->with('error', 'Media ini masih dipakai di '.$media->usages()->count().' tempat pada website. Lepaskan dari konten, produk, atau galeri lebih dulu sebelum menghapus.');
+        }
+
         Storage::disk('public')->delete($media->path);
         $media->delete();
 
