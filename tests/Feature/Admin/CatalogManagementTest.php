@@ -183,10 +183,72 @@ class CatalogManagementTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->patch(route('admin.pricing.toggle', $pricing))
+            ->patch(route('admin.pricing.toggle', $pricing), ['revision' => 0])
             ->assertRedirect(route('admin.pricing.index'));
 
         $this->assertSame(PricingConfiguration::STATUS_INACTIVE, $pricing->fresh()->status);
+        $this->assertSame(1, $pricing->fresh()->revision);
+    }
+
+    public function test_pricing_toggle_is_rejected_when_another_admin_saved_first(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        // Admin lain menyimpan perubahan lebih dulu; revisi naik ke 1.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), [
+                'price_model' => 'fixed',
+                'status' => 'active',
+                'effective_date' => '2026-11-01',
+                'base_price' => 60000,
+                'revision' => 0,
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $this->assertSame(1, $pricing->fresh()->revision);
+
+        // Daftar yang masih memegang revisi 0 tidak boleh menimpa status baru.
+        $this->actingAs($user)
+            ->patch(route('admin.pricing.toggle', $pricing), ['revision' => 0])
+            ->assertRedirect(route('admin.pricing.index'))
+            ->assertSessionHas('error');
+
+        $unchanged = $pricing->fresh();
+        $this->assertSame(PricingConfiguration::STATUS_ACTIVE, $unchanged->status);
+        $this->assertSame(1, $unchanged->revision);
+        $this->assertSame(60000, $unchanged->base_price);
+    }
+
+    public function test_pricing_toggle_requires_the_revision_token(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('admin.pricing.toggle', $pricing))
+            ->assertSessionHasErrors('revision');
+
+        $this->assertSame(PricingConfiguration::STATUS_ACTIVE, $pricing->fresh()->status);
+        $this->assertSame(0, $pricing->fresh()->revision);
     }
 
     public function test_concurrent_pricing_edit_must_be_reloaded_before_saving(): void
@@ -323,7 +385,7 @@ class CatalogManagementTest extends TestCase
 
         // Admin lain menonaktifkan konfigurasi; revisi ikut naik.
         $this->actingAs($user)
-            ->patch(route('admin.pricing.toggle', $pricing))
+            ->patch(route('admin.pricing.toggle', $pricing), ['revision' => $openedRevision])
             ->assertRedirect(route('admin.pricing.index'));
 
         $toggled = $pricing->fresh();

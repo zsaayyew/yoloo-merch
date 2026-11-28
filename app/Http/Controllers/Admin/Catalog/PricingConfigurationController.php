@@ -136,16 +136,39 @@ class PricingConfigurationController extends Controller
     }
 
     /**
-     * Toggle the status of the given pricing configuration.
+     * Toggle the status of the given pricing configuration (ADM-FR-006, ADM-EC-005).
+     *
+     * Daftar harga juga membawa `revision` baris yang sedang dilihat, sehingga
+     * admin yang menekan tombol status setelah admin lain mengubah baris yang
+     * sama tidak menimpa perubahan terbaru secara diam-diam.
      */
-    public function toggle(PricingConfiguration $pricing): RedirectResponse
+    public function toggle(Request $request, PricingConfiguration $pricing): RedirectResponse
     {
+        $request->validate([
+            'revision' => ['required', 'integer', 'min:0'],
+        ], [
+            'revision.required' => 'Penanda versi data tidak terbaca. Muat ulang halaman lalu coba lagi.',
+            'revision.integer' => 'Penanda versi data tidak valid. Muat ulang halaman lalu coba lagi.',
+            'revision.min' => 'Penanda versi data tidak valid. Muat ulang halaman lalu coba lagi.',
+        ]);
+
+        $expectedRevision = (int) $request->input('revision');
         $isActive = $pricing->status === PricingConfiguration::STATUS_ACTIVE;
 
-        $pricing->update([
-            'status' => $isActive ? PricingConfiguration::STATUS_INACTIVE : PricingConfiguration::STATUS_ACTIVE,
-            'revision' => $pricing->revision + 1,
-        ]);
+        $updated = PricingConfiguration::query()
+            ->whereKey($pricing->getKey())
+            ->where('revision', $expectedRevision)
+            ->update([
+                'status' => $isActive ? PricingConfiguration::STATUS_INACTIVE : PricingConfiguration::STATUS_ACTIVE,
+                'revision' => $expectedRevision + 1,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
+            return redirect()
+                ->route('admin.pricing.index')
+                ->with('error', 'Status konfigurasi harga ini sudah diubah admin lain sejak daftar dimuat. Data terbaru sudah ditampilkan; periksa kembali lalu ubah statusnya.');
+        }
 
         return redirect()
             ->route('admin.pricing.index')

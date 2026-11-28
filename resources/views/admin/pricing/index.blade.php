@@ -71,6 +71,7 @@
                                                 <form method="POST" action="{{ route('admin.pricing.toggle', $pricing) }}">
                                                     @csrf
                                                     @method('PATCH')
+                                                    <input type="hidden" name="revision" value="{{ $pricing->revision }}">
                                                     <button type="submit" class="text-xs font-bold text-[#124f53] hover:underline">
                                                         {{ $pricing->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
