@@ -1520,15 +1520,15 @@ G. Functional requirements register
 
 | Requirement ID | Nama fungsi | Deskripsi ringkas | Aktor | Priority | Status |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| ADM-FR-001 | Admin Authentication | Sistem menyediakan login, logout, validasi akun, dan pengelolaan session admin. | Owner dan Admin | Must | Draft |
-| ADM-FR-002 | Dashboard Overview | Sistem menampilkan ringkasan data dan navigasi pengelolaan. | Owner dan Admin | Must | Draft |
-| ADM-FR-003 | Content Management | Sistem memungkinkan admin mengelola konten homepage, profil, kontak, dan informasi website. | Owner dan Admin | Must | Draft |
-| ADM-FR-004 | Product & Category Management | Sistem menyediakan pengelolaan produk dan kategori, termasuk tambah, ubah, aktif/nonaktif, dan Archive/Soft Delete. Produk/kategori yang telah direferensikan transaksi tidak dapat dihapus permanen. | Owner dan Admin | Must | Draft |
-| ADM-FR-005 | Product Variant Management | Sistem memungkinkan pengaturan variasi dan pilihan produk. | Owner dan Admin | Must | Draft |
-| ADM-FR-006 | Pricing Configuration | Sistem memungkinkan pengaturan harga dasar, biaya tambahan, dan formula kalkulator. | Owner dan Admin | Must | Draft |
-| ADM-FR-007 | Testimonial & Portfolio Management | Sistem menyediakan pengelolaan testimoni, ulasan, portofolio, dan kolaborasi. | Owner dan Admin | Should | Draft |
-| ADM-FR-008 | Media & Publication Management | Sistem menyediakan upload media dan pengaturan status publikasi konten. | Owner dan Admin | Should | Draft |
-| ADM-FR-009 | User & Role Management | Sistem menyediakan pengelolaan akun Admin yang hanya dapat diakses Owner. Owner dapat membuat, melihat, mengubah informasi, mengaktifkan, dan menonaktifkan akun Admin. Admin tidak dapat mengelola akun atau role pengguna lain. | Owner | Must | Draft |
+| ADM-FR-001 | Admin Authentication | Sistem menyediakan login, logout, validasi akun, dan pengelolaan session admin. | Owner dan Admin | Must | Selesai |
+| ADM-FR-002 | Dashboard Overview | Sistem menampilkan ringkasan data dan navigasi pengelolaan. | Owner dan Admin | Must | Selesai |
+| ADM-FR-003 | Content Management | Sistem memungkinkan admin mengelola konten homepage, profil, kontak, dan informasi website. | Owner dan Admin | Must | Selesai |
+| ADM-FR-004 | Product & Category Management | Sistem menyediakan pengelolaan produk dan kategori, termasuk tambah, ubah, aktif/nonaktif, dan Archive/Soft Delete. Produk/kategori yang telah direferensikan transaksi tidak dapat dihapus permanen. | Owner dan Admin | Must | Selesai |
+| ADM-FR-005 | Product Variant Management | Sistem memungkinkan pengaturan variasi dan pilihan produk. | Owner dan Admin | Must | Selesai |
+| ADM-FR-006 | Pricing Configuration | Sistem memungkinkan pengaturan harga dasar, biaya tambahan, dan formula kalkulator. | Owner dan Admin | Must | Selesai |
+| ADM-FR-007 | Testimonial & Portfolio Management | Sistem menyediakan pengelolaan testimoni, ulasan, portofolio, dan kolaborasi. | Owner dan Admin | Should | Selesai |
+| ADM-FR-008 | Media & Publication Management | Sistem menyediakan upload media dan pengaturan status publikasi konten. | Owner dan Admin | Should | Selesai |
+| ADM-FR-009 | User & Role Management | Sistem menyediakan pengelolaan akun Admin yang hanya dapat diakses Owner. Owner dapat membuat, melihat, mengubah informasi, mengaktifkan, dan menonaktifkan akun Admin. Admin tidak dapat mengelola akun atau role pengguna lain. | Owner | Must | Selesai |
  
 
 H. Kartu spesifikasi rinci functional requirement
@@ -1634,15 +1634,15 @@ L. Acceptance criteria dan test scenarios
 
 | Test ID | Requirement terkait | Given (kondisi awal) | When (aksi) | Then (hasil yang diharapkan) | Status |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| ADM-AT-001 | ADM-FR-001 | Admin memiliki akun aktif. | Admin memasukkan email dan password yang benar. | Sistem berhasil mengarahkan admin ke dashboard. | Belum diuji |
-| ADM-AT-002 | ADM-FR-003 | Admin telah login dan memiliki izin pengelolaan konten. | Admin menyimpan konten baru dengan data valid. | Konten tersimpan sebagai draft atau published sesuai pilihan admin. | Belum diuji |
-| ADM-AT-003 | ADM-FR-004 | Admin berada pada halaman pengelolaan produk. | Admin menambahkan produk dengan kategori dan harga valid. | Produk berhasil tersimpan dan tampil pada daftar produk. | Belum diuji |
-| ADM-AT-004 | ADM-FR-006 | Admin memiliki izin konfigurasi harga. | Admin mengubah harga dasar dengan nilai negatif. | Sistem menolak perubahan dan menampilkan pesan validasi. | Belum diuji |
-| ADM-AT-005 | ADM-FR-008 | Admin telah login. | Admin mengunggah gambar dengan format yang didukung. | Gambar berhasil tersimpan dan dapat digunakan pada konten. | Belum diuji |
-| ADM-AT-006 | ADM-FR-009 | Admin telah login. | Admin mencoba membuka /admin/users atau mengubah role pengguna. | Sistem menolak akses (403) dan tidak mengubah akun/role. | Belum diuji |
-| ADM-AT-007 | ADM-FR-004 | Produk telah digunakan dalam transaksi. | Admin memilih Arsipkan Produk. | Produk tidak tampil di katalog dan tidak dapat dipakai order baru; snapshot transaksi lama tetap dapat dibuka. | Belum diuji |
-| ADM-AT-008 | ADM-FR-004 | Kategori masih memiliki produk aktif. | Admin mencoba mengarsipkan atau menghapus kategori tanpa memindahkan produk. | Sistem menolak tindakan atau meminta produk dipindahkan/diarsipkan terlebih dahulu. | Belum diuji |
-| ADM-AT-009 | ADM-FR-009 | Owner telah login. | Owner membuat akun Admin baru. | Akun Admin tersimpan dan dapat digunakan untuk login. | Belum diuji |
+| ADM-AT-001 | ADM-FR-001 | Admin memiliki akun aktif. | Admin memasukkan email dan password yang benar. | Sistem berhasil mengarahkan admin ke dashboard. | Selesai |
+| ADM-AT-002 | ADM-FR-003 | Admin telah login dan memiliki izin pengelolaan konten. | Admin menyimpan konten baru dengan data valid. | Konten tersimpan sebagai draft atau published sesuai pilihan admin. | Selesai |
+| ADM-AT-003 | ADM-FR-004 | Admin berada pada halaman pengelolaan produk. | Admin menambahkan produk dengan kategori dan harga valid. | Produk berhasil tersimpan dan tampil pada daftar produk. | Selesai |
+| ADM-AT-004 | ADM-FR-006 | Admin memiliki izin konfigurasi harga. | Admin mengubah harga dasar dengan nilai negatif. | Sistem menolak perubahan dan menampilkan pesan validasi. | Selesai |
+| ADM-AT-005 | ADM-FR-008 | Admin telah login. | Admin mengunggah gambar dengan format yang didukung. | Gambar berhasil tersimpan dan dapat digunakan pada konten. | Selesai |
+| ADM-AT-006 | ADM-FR-009 | Admin telah login. | Admin mencoba membuka /admin/users atau mengubah role pengguna. | Sistem menolak akses (403) dan tidak mengubah akun/role. | Selesai |
+| ADM-AT-007 | ADM-FR-004 | Produk telah digunakan dalam transaksi. | Admin memilih Arsipkan Produk. | Produk tidak tampil di katalog dan tidak dapat dipakai order baru; snapshot transaksi lama tetap dapat dibuka. | Selesai |
+| ADM-AT-008 | ADM-FR-004 | Kategori masih memiliki produk aktif. | Admin mencoba mengarsipkan atau menghapus kategori tanpa memindahkan produk. | Sistem menolak tindakan atau meminta produk dipindahkan/diarsipkan terlebih dahulu. | Selesai |
+| ADM-AT-009 | ADM-FR-009 | Owner telah login. | Owner membuat akun Admin baru. | Akun Admin tersimpan dan dapat digunakan untuk login. | Selesai |
  
 
 M. Non-functional requirements domain
