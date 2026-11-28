@@ -3,6 +3,7 @@
     Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
     Catatan : Struktur config mengikuti PriceCalculator: minimum_quantity, maximum_quantity,
               quantity_tiers[min,max,discount_per_unit], option_surcharges, matrix, extra_fee, minimum_total.
+              Saat mengubah, form mengirim `updated_at` agar konflik antar admin terdeteksi (ADM-EC-005).
 --}}
 @extends('layouts.admin')
 
@@ -63,6 +64,8 @@
             @csrf
             @if ($editing)
                 @method('PUT')
+                {{-- Penanda versi data: server menolak simpan bila baris ini sudah diubah admin lain (ADM-EC-005). --}}
+                <input type="hidden" name="updated_at" value="{{ $pricing->updated_at?->toIso8601String() }}">
             @endif
 
             <section class="space-y-4 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">

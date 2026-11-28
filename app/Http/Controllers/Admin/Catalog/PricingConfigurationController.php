@@ -88,10 +88,27 @@ class PricingConfigurationController extends Controller
     }
 
     /**
-     * Update the given pricing configuration.
+     * Update the given pricing configuration (ADM-FR-006, ADM-EC-005).
+     *
+     * Form membawa `updated_at` baris yang sedang diedit. Bila nilai itu sudah
+     * berbeda dari database, admin lain lebih dulu menyimpan, sehingga perubahan
+     * ditolak dan form dimuat ulang dengan data terbaru.
      */
     public function update(Request $request, PricingConfiguration $pricing): RedirectResponse
     {
+        $request->validate([
+            'updated_at' => ['required', 'date'],
+        ], [
+            'updated_at.required' => 'Penanda versi data tidak terbaca. Muat ulang halaman lalu simpan kembali.',
+            'updated_at.date' => 'Penanda versi data tidak valid. Muat ulang halaman lalu simpan kembali.',
+        ]);
+
+        if (! $pricing->updated_at->equalTo($request->date('updated_at'))) {
+            return redirect()
+                ->route('admin.pricing.edit', $pricing)
+                ->with('error', 'Konfigurasi harga ini sudah diubah admin lain sejak form dibuka. Data terbaru sudah dimuat; periksa kembali lalu simpan perubahan Anda.');
+        }
+
         $data = $this->validated($request);
 
         $pricing->update([

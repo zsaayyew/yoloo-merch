@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -186,6 +187,92 @@ class CatalogManagementTest extends TestCase
             ->assertRedirect(route('admin.pricing.index'));
 
         $this->assertSame(PricingConfiguration::STATUS_INACTIVE, $pricing->fresh()->status);
+    }
+
+    public function test_concurrent_pricing_edit_must_be_reloaded_before_saving(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        Carbon::setTestNow(now()->subMinutes(5));
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+        $staleRevision = $pricing->fresh()->updated_at->toIso8601String();
+        Carbon::setTestNow();
+
+        $payload = [
+            'price_model' => 'fixed',
+            'status' => 'active',
+            'effective_date' => '2026-11-01',
+        ];
+
+        // Admin lain menyimpan lebih dulu dengan penanda versi yang masih berlaku.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), $payload + [
+                'base_price' => 60000,
+                'updated_at' => $pricing->fresh()->updated_at->toIso8601String(),
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $this->assertSame(60000, $pricing->fresh()->base_price);
+
+        // Form yang dibuka sebelum perubahan masih mengirim penanda basi.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), $payload + [
+                'base_price' => 90000,
+                'updated_at' => $staleRevision,
+            ])
+            ->assertRedirect(route('admin.pricing.edit', $pricing))
+            ->assertSessionHas('error');
+
+        $this->assertSame(60000, $pricing->fresh()->base_price);
+
+        // Setelah form dimuat ulang, perubahan admin pertama tidak tertimpa.
+        $this->actingAs($user)
+            ->get(route('admin.pricing.edit', $pricing))
+            ->assertOk()
+            ->assertSee('name="updated_at"', false);
+
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), $payload + [
+                'base_price' => 90000,
+                'updated_at' => $pricing->fresh()->updated_at->toIso8601String(),
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $this->assertSame(90000, $pricing->fresh()->base_price);
+    }
+
+    public function test_pricing_update_requires_the_revision_token(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), [
+                'price_model' => 'fixed',
+                'status' => 'active',
+                'effective_date' => '2026-11-01',
+                'base_price' => 90000,
+            ])
+            ->assertSessionHasErrors('updated_at');
+
+        $this->assertSame(50000, $pricing->fresh()->base_price);
     }
 
     public function test_guest_catalog_reflects_admin_publication_photos_and_active_pricing(): void
