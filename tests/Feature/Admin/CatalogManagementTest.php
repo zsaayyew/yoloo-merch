@@ -330,6 +330,49 @@ class CatalogManagementTest extends TestCase
         $this->assertSame(50000, $pricing->fresh()->base_price);
     }
 
+    public function test_pricing_rejects_negative_amounts(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        // ADM-BR-004 / ADM-AT-004: harga dasar dan biaya tambahan tidak boleh negatif.
+        $this->actingAs($user)
+            ->post(route('admin.pricing.store', $product), [
+                'price_model' => 'fixed',
+                'status' => 'active',
+                'effective_date' => '2026-11-01',
+                'base_price' => -1,
+                'extra_fee' => -5000,
+                'minimum_total' => -100000,
+            ])
+            ->assertSessionHasErrors(['base_price', 'extra_fee', 'minimum_total']);
+
+        $this->assertSame(0, PricingConfiguration::query()->count());
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), [
+                'price_model' => 'fixed',
+                'status' => 'active',
+                'effective_date' => '2026-11-01',
+                'base_price' => 50000,
+                'extra_fee' => -1000,
+                'revision' => 0,
+            ])
+            ->assertSessionHasErrors('extra_fee');
+
+        $this->assertSame(50000, $pricing->fresh()->base_price);
+        $this->assertSame(0, $pricing->fresh()->revision);
+    }
+
     public function test_guest_catalog_reflects_admin_publication_photos_and_active_pricing(): void
     {
         $this->withoutVite();
