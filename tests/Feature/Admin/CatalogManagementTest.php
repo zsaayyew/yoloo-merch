@@ -304,6 +304,69 @@ class CatalogManagementTest extends TestCase
         $this->assertSame(1, $unchanged->revision);
     }
 
+    public function test_pricing_conflict_is_detected_when_status_is_toggled_by_another_admin(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        // Admin pertama sudah membuka form saat revisi masih 0.
+        $openedRevision = $pricing->fresh()->revision;
+
+        // Admin lain menonaktifkan konfigurasi; revisi ikut naik.
+        $this->actingAs($user)
+            ->patch(route('admin.pricing.toggle', $pricing))
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $toggled = $pricing->fresh();
+        $this->assertSame(PricingConfiguration::STATUS_INACTIVE, $toggled->status);
+        $this->assertSame($openedRevision + 1, $toggled->revision);
+
+        // Simpan dari form lama harus ditolak, bukan menimpa status terbaru.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), [
+                'price_model' => 'fixed',
+                'status' => 'active',
+                'effective_date' => '2026-11-01',
+                'base_price' => 90000,
+                'revision' => $openedRevision,
+            ])
+            ->assertRedirect(route('admin.pricing.edit', $pricing))
+            ->assertSessionHas('error');
+
+        $unchanged = $pricing->fresh();
+        $this->assertSame(50000, $unchanged->base_price);
+        $this->assertSame(PricingConfiguration::STATUS_INACTIVE, $unchanged->status);
+        $this->assertSame($openedRevision + 1, $unchanged->revision);
+
+        // Setelah form dimuat ulang, simpan dengan revisi terbaru berhasil.
+        $this->actingAs($user)
+            ->get(route('admin.pricing.edit', $pricing))
+            ->assertOk()
+            ->assertSee('name="revision"', false);
+
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), [
+                'price_model' => 'fixed',
+                'status' => 'inactive',
+                'effective_date' => '2026-11-01',
+                'base_price' => 90000,
+                'revision' => $pricing->fresh()->revision,
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $this->assertSame(90000, $pricing->fresh()->base_price);
+        $this->assertSame($openedRevision + 2, $pricing->fresh()->revision);
+    }
+
     public function test_pricing_update_requires_the_revision_token(): void
     {
         $user = $this->makeUser(Role::ADMIN);
