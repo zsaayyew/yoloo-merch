@@ -90,34 +90,45 @@ class PricingConfigurationController extends Controller
     /**
      * Update the given pricing configuration (ADM-FR-006, ADM-EC-005).
      *
-     * Form membawa `updated_at` baris yang sedang diedit. Bila nilai itu sudah
-     * berbeda dari database, admin lain lebih dulu menyimpan, sehingga perubahan
-     * ditolak dan form dimuat ulang dengan data terbaru.
+     * Form membawa `revision` baris yang sedang diedit. Nilainya selalu naik
+     * setiap penyimpanan, sehingga dua admin yang menyimpan pada detik yang
+     * sama tetap terdeteksi berkonflik (updated_at bisa identik). Perubahan
+     * diterapkan lewat UPDATE bersyarat agar pemeriksaan dan penulisan tetap
+     * atomik meski kedua permintaan berjalan benar-benar bersamaan.
      */
     public function update(Request $request, PricingConfiguration $pricing): RedirectResponse
     {
         $request->validate([
-            'updated_at' => ['required', 'date'],
+            'revision' => ['required', 'integer', 'min:0'],
         ], [
-            'updated_at.required' => 'Penanda versi data tidak terbaca. Muat ulang halaman lalu simpan kembali.',
-            'updated_at.date' => 'Penanda versi data tidak valid. Muat ulang halaman lalu simpan kembali.',
+            'revision.required' => 'Penanda versi data tidak terbaca. Muat ulang halaman lalu simpan kembali.',
+            'revision.integer' => 'Penanda versi data tidak valid. Muat ulang halaman lalu simpan kembali.',
+            'revision.min' => 'Penanda versi data tidak valid. Muat ulang halaman lalu simpan kembali.',
         ]);
 
-        if (! $pricing->updated_at->equalTo($request->date('updated_at'))) {
+        $data = $this->validated($request);
+        $expectedRevision = (int) $request->input('revision');
+
+        $updated = PricingConfiguration::query()
+            ->whereKey($pricing->getKey())
+            ->where('revision', $expectedRevision)
+            ->update([
+                'price_model' => $data['price_model'],
+                'status' => $data['status'],
+                'effective_date' => $data['effective_date'],
+                'base_price' => $data['base_price'],
+                'config' => json_encode($data['config']),
+                'revision' => $expectedRevision + 1,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
             return redirect()
                 ->route('admin.pricing.edit', $pricing)
                 ->with('error', 'Konfigurasi harga ini sudah diubah admin lain sejak form dibuka. Data terbaru sudah dimuat; periksa kembali lalu simpan perubahan Anda.');
         }
 
-        $data = $this->validated($request);
-
-        $pricing->update([
-            'price_model' => $data['price_model'],
-            'status' => $data['status'],
-            'effective_date' => $data['effective_date'],
-            'base_price' => $data['base_price'],
-            'config' => $data['config'],
-        ]);
+        $pricing->refresh();
 
         return redirect()
             ->route('admin.pricing.index')
@@ -133,6 +144,7 @@ class PricingConfigurationController extends Controller
 
         $pricing->update([
             'status' => $isActive ? PricingConfiguration::STATUS_INACTIVE : PricingConfiguration::STATUS_ACTIVE,
+            'revision' => $pricing->revision + 1,
         ]);
 
         return redirect()

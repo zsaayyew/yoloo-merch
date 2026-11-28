@@ -203,7 +203,6 @@ class CatalogManagementTest extends TestCase
             'base_price' => 50000,
             'config' => [],
         ]);
-        $staleRevision = $pricing->fresh()->updated_at->toIso8601String();
         Carbon::setTestNow();
 
         $payload = [
@@ -212,41 +211,97 @@ class CatalogManagementTest extends TestCase
             'effective_date' => '2026-11-01',
         ];
 
-        // Admin lain menyimpan lebih dulu dengan penanda versi yang masih berlaku.
+        // Admin lain menyimpan lebih dulu dengan penanda revisi yang masih berlaku.
         $this->actingAs($user)
             ->put(route('admin.pricing.update', $pricing), $payload + [
                 'base_price' => 60000,
-                'updated_at' => $pricing->fresh()->updated_at->toIso8601String(),
+                'revision' => $pricing->fresh()->revision,
             ])
             ->assertRedirect(route('admin.pricing.index'));
 
         $this->assertSame(60000, $pricing->fresh()->base_price);
+        $this->assertSame(1, $pricing->fresh()->revision);
 
         // Form yang dibuka sebelum perubahan masih mengirim penanda basi.
         $this->actingAs($user)
             ->put(route('admin.pricing.update', $pricing), $payload + [
                 'base_price' => 90000,
-                'updated_at' => $staleRevision,
+                'revision' => 0,
             ])
             ->assertRedirect(route('admin.pricing.edit', $pricing))
             ->assertSessionHas('error');
 
         $this->assertSame(60000, $pricing->fresh()->base_price);
+        $this->assertSame(1, $pricing->fresh()->revision);
 
         // Setelah form dimuat ulang, perubahan admin pertama tidak tertimpa.
         $this->actingAs($user)
             ->get(route('admin.pricing.edit', $pricing))
             ->assertOk()
-            ->assertSee('name="updated_at"', false);
+            ->assertSee('name="revision"', false);
 
         $this->actingAs($user)
             ->put(route('admin.pricing.update', $pricing), $payload + [
                 'base_price' => 90000,
-                'updated_at' => $pricing->fresh()->updated_at->toIso8601String(),
+                'revision' => $pricing->fresh()->revision,
             ])
             ->assertRedirect(route('admin.pricing.index'));
 
         $this->assertSame(90000, $pricing->fresh()->base_price);
+        $this->assertSame(2, $pricing->fresh()->revision);
+    }
+
+    public function test_pricing_conflict_is_detected_when_both_admins_save_in_the_same_second(): void
+    {
+        $user = $this->makeUser(Role::ADMIN);
+        $product = $this->makeProduct();
+
+        $pricing = $product->pricingConfigurations()->create([
+            'price_model' => 'fixed',
+            'status' => PricingConfiguration::STATUS_ACTIVE,
+            'effective_date' => '2026-11-01',
+            'version' => 1,
+            'base_price' => 50000,
+            'config' => [],
+        ]);
+
+        // Kedua admin membuka form pada detik yang sama.
+        $openedAt = $pricing->fresh()->updated_at;
+        $this->travelTo($openedAt);
+
+        $payload = [
+            'price_model' => 'fixed',
+            'status' => 'active',
+            'effective_date' => '2026-11-01',
+        ];
+
+        // Admin pertama menyimpan pada detik itu juga.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), $payload + [
+                'base_price' => 60000,
+                'revision' => 0,
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $firstSave = $pricing->fresh();
+
+        // updated_at kedua penyimpanan identik, jadi penanda waktu tidak bisa
+        // membedakannya; revisi tetap mendeteksi konflik.
+        $this->assertTrue($firstSave->updated_at->equalTo($openedAt));
+        $this->assertSame(1, $firstSave->revision);
+
+        // Admin kedua masih memegang revisi 0 dari form yang sama.
+        $this->actingAs($user)
+            ->put(route('admin.pricing.update', $pricing), $payload + [
+                'base_price' => 90000,
+                'revision' => 0,
+            ])
+            ->assertRedirect(route('admin.pricing.edit', $pricing))
+            ->assertSessionHas('error');
+
+        $unchanged = $pricing->fresh();
+        $this->assertSame(60000, $unchanged->base_price);
+        $this->assertSame(1, $unchanged->revision);
     }
 
     public function test_pricing_update_requires_the_revision_token(): void
@@ -270,7 +325,7 @@ class CatalogManagementTest extends TestCase
                 'effective_date' => '2026-11-01',
                 'base_price' => 90000,
             ])
-            ->assertSessionHasErrors('updated_at');
+            ->assertSessionHasErrors('revision');
 
         $this->assertSame(50000, $pricing->fresh()->base_price);
     }
