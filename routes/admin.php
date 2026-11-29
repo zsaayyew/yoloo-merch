@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\Finance\PaymentController;
 use App\Http\Controllers\Admin\Finance\PaymentVoidController;
 use App\Http\Controllers\Admin\Finance\RefundController;
 use App\Http\Controllers\Admin\Sales\CustomerController;
+use App\Http\Controllers\Admin\Sales\CustomerStatusController;
 use App\Http\Controllers\Admin\Sales\OrderCancellationController;
 use App\Http\Controllers\Admin\Sales\OrderController;
 use App\Http\Controllers\Admin\Sales\OrderStatusController;
@@ -74,6 +75,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->whereNumber('customer')->name('customers.edit');
         Route::put('customers/{customer}', [CustomerController::class, 'update'])
             ->whereNumber('customer')->name('customers.update');
+        Route::patch('customers/{customer}/status', [CustomerStatusController::class, 'update'])
+            ->whereNumber('customer')->name('customers.status.update');
     });
 });
 
