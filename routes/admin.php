@@ -9,7 +9,7 @@
 | middleware auth + active, dan role:owner untuk aksi khusus Owner.
 | Daftar route lengkap ada di dokumen rancangan bagian 4.5.
 */
-
+use App\Http\Controllers\Admin\Finance\PaymentSettingController;
 use App\Http\Controllers\Admin\Account\UserController;
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Catalog\CategoryController;
@@ -48,7 +48,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(['auth', 'active'])->group(function () {
         Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
         Route::get('dashboard', DashboardController::class)->name('dashboard');
-
+        // PRD-05 FIN - pengaturan QRIS (FIN-FR-020): semua boleh melihat, hanya Owner yang boleh mengubah
+        Route::get('payment-settings', [PaymentSettingController::class, 'index'])->name('payment-settings.index');
+        Route::put('payment-settings/qris', [PaymentSettingController::class, 'update'])->name('payment-settings.update');
         // PRD-04 ADM - konten (ADM-FR-003, ADM-FR-007)
         Route::prefix('content')->name('content.')->group(function () {
             Route::get('homepage', [HomepageContentController::class, 'edit'])->name('homepage.edit');
