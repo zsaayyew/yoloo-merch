@@ -9,6 +9,8 @@
 | middleware auth + active, dan role:owner untuk aksi khusus Owner.
 | Daftar route lengkap ada di dokumen rancangan bagian 4.5.
 */
+use App\Http\Controllers\Admin\Finance\ExpenseCategoryController;
+use App\Http\Controllers\Admin\Finance\ExpenseController;
 use App\Http\Controllers\Admin\Finance\PaymentSettingController;
 use App\Http\Controllers\Admin\Account\UserController;
 use App\Http\Controllers\Admin\Auth\LoginController;
@@ -51,6 +53,21 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // PRD-05 FIN - pengaturan QRIS (FIN-FR-020): semua boleh melihat, hanya Owner yang boleh mengubah
         Route::get('payment-settings', [PaymentSettingController::class, 'index'])->name('payment-settings.index');
         Route::put('payment-settings/qris', [PaymentSettingController::class, 'update'])->name('payment-settings.update');
+                // PRD-05 FIN - pengeluaran (FIN-FR-012)
+        Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+        Route::get('expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
+        Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::get('expenses/{expense}/edit', [ExpenseController::class, 'edit'])
+            ->whereNumber('expense')->name('expenses.edit');
+        Route::put('expenses/{expense}', [ExpenseController::class, 'update'])
+            ->whereNumber('expense')->name('expenses.update');
+        Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])
+            ->whereNumber('expense')->name('expenses.destroy');
+
+        Route::get('expense-categories', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
+        Route::post('expense-categories', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');
+        Route::put('expense-categories/{expenseCategory}', [ExpenseCategoryController::class, 'update'])
+            ->whereNumber('expenseCategory')->name('expense-categories.update');
         // PRD-04 ADM - konten (ADM-FR-003, ADM-FR-007)
         Route::prefix('content')->name('content.')->group(function () {
             Route::get('homepage', [HomepageContentController::class, 'edit'])->name('homepage.edit');

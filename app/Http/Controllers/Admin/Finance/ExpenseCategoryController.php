@@ -2,64 +2,49 @@
 
 namespace App\Http\Controllers\Admin\Finance;
 
+use App\Enums\ExpenseType;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Admin\ExpenseCategoryRequest;
+use App\Models\ExpenseCategory;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 
+/** PRD-05 FIN - Kategori pengeluaran (FIN-FR-012). Tidak ada hapus; kategori dinonaktifkan. */
 class ExpenseCategoryController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): View
     {
-        //
+        Gate::authorize('viewAny', ExpenseCategory::class);
+
+        return view('admin.expense-categories.index', [
+            'categories' => ExpenseCategory::query()->withCount('expenses')->orderBy('type')->orderBy('name')->get(),
+            'types' => ExpenseType::cases(),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function store(ExpenseCategoryRequest $request): RedirectResponse
     {
-        //
+        Gate::authorize('create', ExpenseCategory::class);
+
+        ExpenseCategory::create($request->validated());
+
+        return redirect()->route('admin.expense-categories.index')->with('success', 'Kategori ditambahkan.');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function update(ExpenseCategoryRequest $request, ExpenseCategory $expenseCategory): RedirectResponse
     {
-        //
-    }
+        Gate::authorize('update', $expenseCategory);
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
+        $data = $request->validated();
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+        // Jenis kategori tidak boleh berubah jika sudah dipakai (termasuk yang sudah dihapus), agar laporan tetap konsisten.
+        if ($data['type'] !== $expenseCategory->type->value && $expenseCategory->expenses()->withTrashed()->exists()) {
+            return back()->with('error', 'Jenis kategori tidak dapat diubah karena sudah dipakai pengeluaran.');
+        }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+        $expenseCategory->update($data);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return redirect()->route('admin.expense-categories.index')->with('success', 'Kategori diperbarui.');
     }
 }
