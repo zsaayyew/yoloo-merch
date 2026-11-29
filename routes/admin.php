@@ -9,7 +9,7 @@
 | middleware auth + active, dan role:owner untuk aksi khusus Owner.
 | Daftar route lengkap ada di dokumen rancangan bagian 4.5.
 */
-
+use App\Http\Controllers\Admin\Sales\ManualOrderController;
 use App\Http\Controllers\Admin\Account\UserController;
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Catalog\CategoryController;
@@ -124,6 +124,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // PRD-05 FIN - daftar & detail order/request (FIN-FR-001, FIN-FR-002)
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/create', [ManualOrderController::class, 'create'])->name('orders.create');
+        Route::post('orders', [ManualOrderController::class, 'store'])->name('orders.store');
         Route::get('orders/{order}', [OrderController::class, 'show'])
             ->whereNumber('order')->name('orders.show');
         Route::get('requests/{orderRequest}', [OrderController::class, 'showRequest'])
