@@ -12,7 +12,7 @@ class PaymentMethodConfigurationPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->hasRole(\App\Models\Role::ADMIN, \App\Models\Role::OWNER);
     }
 
     /**
@@ -20,7 +20,7 @@ class PaymentMethodConfigurationPolicy
      */
     public function view(User $user, PaymentMethodConfiguration $paymentMethodConfiguration): bool
     {
-        return false;
+        return $user->hasRole(\App\Models\Role::ADMIN, \App\Models\Role::OWNER);
     }
 
     /**
@@ -28,7 +28,7 @@ class PaymentMethodConfigurationPolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     /**
@@ -36,7 +36,7 @@ class PaymentMethodConfigurationPolicy
      */
     public function update(User $user, PaymentMethodConfiguration $paymentMethodConfiguration): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     /**

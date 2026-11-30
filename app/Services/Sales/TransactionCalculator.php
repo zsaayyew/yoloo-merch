@@ -17,6 +17,8 @@ use App\Services\Finance\FinanceRuleException;
  */
 class TransactionCalculator
 {
+    private const MAX_SAFE_AMOUNT = 9_007_199_254_740_991;
+
     /**
      * @param  array<int, array{quantity: int|string, unit_price: int|string}>  $items
      *         Kunci sama dengan kolom order_items (quantity, unit_price).
@@ -49,7 +51,14 @@ class TransactionCalculator
                 throw new FinanceRuleException("Harga satuan item ke-{$position} harus berupa angka Rupiah bulat dan tidak negatif.");
             }
 
+            if ($unitPrice > 0 && $quantity > intdiv(self::MAX_SAFE_AMOUNT, $unitPrice)) {
+                throw new FinanceRuleException("Subtotal item ke-{$position} terlalu besar untuk disimpan dengan aman.");
+            }
+
             $lineSubtotal = $quantity * $unitPrice;
+            if ($subtotal > self::MAX_SAFE_AMOUNT - $lineSubtotal) {
+                throw new FinanceRuleException('Subtotal transaksi terlalu besar untuk disimpan dengan aman.');
+            }
             $itemSubtotals[] = $lineSubtotal;
             $subtotal += $lineSubtotal;
         }
@@ -71,6 +80,9 @@ class TransactionCalculator
         }
 
         // Karena diskon <= subtotal dan biaya tambahan >= 0, total tidak mungkin negatif.
+        if ($additionalFee > self::MAX_SAFE_AMOUNT - ($subtotal - $discount)) {
+            throw new FinanceRuleException('Total transaksi terlalu besar untuk disimpan dengan aman.');
+        }
         $total = $subtotal - $discount + $additionalFee;
 
         return [

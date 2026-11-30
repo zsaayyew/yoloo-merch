@@ -1,12 +1,16 @@
-{{--
-    PAGE-ADM-003 - Form Kolaborasi
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Status  : placeholder, belum diimplementasikan.
---}}
+{{-- PAGE-ADM-003: one create/edit form for collaboration. --}}
 @extends('layouts.admin')
-
-@section('title', 'Form Kolaborasi')
-
+@section('title', $collaboration->exists ? 'Edit Kolaborasi' : 'Tambah Kolaborasi')
 @section('content')
-    {{-- Isi halaman ditulis di sini saat fitur dikerjakan. --}}
+<div class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Konten / Kolaborasi</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">{{ $collaboration->exists ? 'Edit kolaborasi' : 'Tambah kolaborasi' }}</h1></header>
+    <form method="POST" enctype="multipart/form-data" action="{{ $collaboration->exists ? route('admin.content.collaborations.update', $collaboration) : route('admin.content.collaborations.store') }}" class="space-y-5 rounded-3xl border border-[#17383B]/10 bg-white p-6 shadow-sm sm:p-8">@csrf @if($collaboration->exists) @method('PUT') @endif
+        <div class="grid gap-5 sm:grid-cols-2"><label class="block text-sm font-bold">Nama organisasi/kolaborator<input required maxlength="180" name="organization_name" value="{{ old('organization_name', $collaboration->organization_name) }}" class="mt-2 block w-full">@error('organization_name')<span class="text-sm text-red-700">{{ $message }}</span>@enderror</label><label class="block text-sm font-bold">Jenis merchandise<input maxlength="180" name="merchandise_type" value="{{ old('merchandise_type', $collaboration->merchandise_type) }}" class="mt-2 block w-full"></label>
+        <label class="block text-sm font-bold sm:col-span-2">Deskripsi<textarea maxlength="3000" rows="4" name="short_description" class="mt-2 block w-full">{{ old('short_description', $collaboration->short_description) }}</textarea></label><label class="block text-sm font-bold">Status<select name="status" class="mt-2 block w-full"><option value="draft" @selected(old('status', $collaboration->status ?: 'draft') === 'draft')>Draft</option><option value="published" @selected(old('status', $collaboration->status) === 'published')>Dipublikasikan</option><option value="archived" @selected(old('status', $collaboration->status) === 'archived')>Arsip</option></select></label><label class="block text-sm font-bold">Urutan tampil<input type="number" min="0" name="sort_order" value="{{ old('sort_order', $collaboration->sort_order ?? 0) }}" class="mt-2 block w-full"></label>
+        <label class="block text-sm font-bold">Logo organisasi<input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full">@if($collaboration->logo_path)<span class="mt-2 flex items-center gap-2 text-sm font-normal"><input type="checkbox" name="remove_logo" value="1"> Hapus logo</span>@endif</label><label class="block text-sm font-bold">Foto hasil kolaborasi<input type="file" name="result_images[]" multiple accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full"><span class="mt-1 block text-xs font-normal text-[#17383B]/60">Maksimal 12 foto, 5 MB per foto.</span></label>
+        <fieldset class="sm:col-span-2"><legend class="text-sm font-bold">Foto tersimpan</legend><div class="mt-3 grid gap-3 sm:grid-cols-3">@foreach($collaboration->result_images ?? [] as $index => $path)<label class="rounded-xl border border-[#17383B]/10 p-3"><img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($path) }}" alt="Hasil kolaborasi {{ $collaboration->organization_name }}" class="aspect-[4/3] w-full rounded-lg object-cover"><span class="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" name="remove_result_images[]" value="{{ $index }}"> Hapus foto</span></label>@endforeach</div></fieldset>
+        <label class="block text-sm font-bold">Bukti izin publikasi<input maxlength="255" name="permission_reference" value="{{ old('permission_reference', $collaboration->permission_reference) }}" class="mt-2 block w-full" placeholder="Referensi internal / catatan persetujuan">@error('permission_reference')<span class="text-sm text-red-700">{{ $message }}</span>@enderror</label><label class="block text-sm font-bold">Tanggal izin<input type="date" name="permission_date" value="{{ old('permission_date', $collaboration->permission_date?->format('Y-m-d')) }}" class="mt-2 block w-full"></label></div>
+        <p class="rounded-xl bg-[#FFF0D5] p-4 text-sm leading-6 text-[#594114]">Kolaborasi hanya dapat dipublikasikan setelah izin penggunaan nama, logo, dan foto dicatat.</p>
+        <div class="flex gap-3 border-t border-[#17383B]/10 pt-5"><button class="min-h-12 rounded-full bg-[#17383B] px-6 font-bold text-white">Simpan kolaborasi</button><a href="{{ route('admin.content.collaborations.index') }}" class="inline-flex min-h-12 items-center rounded-full border border-[#17383B]/20 px-6 font-bold">Batal</a></div>
+    </form>
+</div>
 @endsection

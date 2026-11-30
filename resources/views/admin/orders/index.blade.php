@@ -12,7 +12,8 @@
     @use('App\Support\Money')
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold text-gray-900">Order &amp; Request</h1>
+        <div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Operasional</p><h1 class="mt-1 text-3xl font-black text-[#17383B]">Order &amp; Request</h1><p class="mt-1 text-sm text-[#17383B]/70">Cari transaksi, tinjau request, dan catat penjualan dari kanal lain.</p></div>
+        @if($tab==='orders')<a href="{{ route('admin.orders.create') }}" class="inline-flex min-h-11 items-center rounded-full bg-[#17383B] px-5 font-bold text-white">Buat transaksi manual <span class="ml-2">+</span></a>@endif
     </div>
 
     <div class="mb-4 flex gap-2 border-b border-gray-200">
@@ -52,7 +53,7 @@
                         <tr class="hover:bg-gray-50">
                             <td class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">{{ $order->code }}</td>
                             <td class="px-4 py-3">
-                                <div class="text-gray-900">{{ $order->customer?->name ?? '-' }}</div>
+                                <div class="text-gray-900">{{ $order->customer_name_snapshot ?? $order->customer?->name ?? '-' }}</div>
                                 <div class="text-xs text-gray-500">{{ $order->customer?->whatsapp_number }}</div>
                             </td>
                             <td class="px-4 py-3 text-gray-700">{{ $order->type->label() }}</td>
@@ -102,7 +103,7 @@
                         <tr class="hover:bg-gray-50">
                             <td class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">{{ $req->code }}</td>
                             <td class="px-4 py-3">
-                                <div class="text-gray-900">{{ $req->customer?->name ?? '-' }}</div>
+                                <div class="text-gray-900">{{ $req->customer_name_snapshot ?? $req->customer?->name ?? '-' }}</div>
                                 <div class="text-xs text-gray-500">{{ $req->customer?->whatsapp_number }}</div>
                             </td>
                             <td class="max-w-xs px-4 py-3 text-gray-700">

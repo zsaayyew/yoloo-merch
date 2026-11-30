@@ -12,7 +12,7 @@ class RefundPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     /**
@@ -20,7 +20,7 @@ class RefundPolicy
      */
     public function view(User $user, Refund $refund): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     /**
@@ -28,7 +28,7 @@ class RefundPolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     /**

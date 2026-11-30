@@ -3,63 +3,48 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Admin\Finance\ExpenseCategoryRequest;
+use App\Models\ExpenseCategory;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class ExpenseCategoryController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): View
     {
-        //
+        return view('admin.expense-categories.index', [
+            'categories' => ExpenseCategory::query()->withCount('expenses')->orderBy('kind')->orderBy('name')->paginate(20),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        return view('admin.expense-categories.form', ['category' => new ExpenseCategory(['kind' => 'material', 'is_active' => true])]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(ExpenseCategoryRequest $request): RedirectResponse
     {
-        //
+        ExpenseCategory::create($request->validated() + ['is_active' => true]);
+
+        return redirect()->route('admin.expense-categories.index')->with('success', 'Kategori pengeluaran berhasil dibuat.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function edit(ExpenseCategory $expenseCategory): View
     {
-        //
+        return view('admin.expense-categories.form', ['category' => $expenseCategory]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function update(ExpenseCategoryRequest $request, ExpenseCategory $expenseCategory): RedirectResponse
     {
-        //
+        $expenseCategory->update($request->validated());
+
+        return redirect()->route('admin.expense-categories.index')->with('success', 'Kategori pengeluaran diperbarui.');
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function destroy(ExpenseCategory $expenseCategory): RedirectResponse
     {
-        //
-    }
+        $expenseCategory->update(['is_active' => false]);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return redirect()->route('admin.expense-categories.index')->with('success', 'Kategori dinonaktifkan. Catatan pengeluaran lama tetap terhubung.');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Services\Sales;
 use App\Enums\OrderStatus;
 use App\Enums\RequestStatus;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OrderRequest;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
@@ -67,6 +68,11 @@ class StatusTransitionService
             $from = $locked->status;
 
             $this->assertOrderTransition($from, $to, $actor?->isOwner() ?? false, $note);
+
+            if ($to !== OrderStatus::Cancelled && $locked->items()->where(fn ($query) => $query->whereNull('price_status')
+                ->orWhere('price_status', '!=', OrderItem::PRICE_FINAL))->exists()) {
+                throw new FinanceRuleException('Tetapkan harga final seluruh item sebelum memajukan status order.');
+            }
 
             $cleanNote = $this->isBlank($note) ? null : trim((string) $note);
 

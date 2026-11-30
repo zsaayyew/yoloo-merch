@@ -1,12 +1,8 @@
-{{--
-    PAGE-FIN-006 - Kategori Pengeluaran
-    Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
-    Status  : placeholder, belum diimplementasikan.
---}}
 @extends('layouts.admin')
 
-@section('title', 'Kategori Pengeluaran')
+@section('title', 'Kategori biaya')
 
 @section('content')
-    {{-- Isi halaman ditulis di sini saat fitur dikerjakan. --}}
+    <header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Keuangan</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">Kategori pengeluaran</h1><p class="mt-2 text-sm text-[#17383B]/70">Kategori yang dinonaktifkan tetap tersedia untuk histori.</p></div><a href="{{ route('admin.expense-categories.create') }}" class="inline-flex min-h-11 items-center rounded-full bg-[#17383B] px-5 font-bold text-white">Tambah kategori <span class="ml-2">+</span></a></header>
+    <div class="mt-6 overflow-hidden rounded-3xl border border-[#17383B]/10 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm"><thead class="bg-[#F2F8F7] text-xs uppercase tracking-wide text-[#17383B]/65"><tr><th class="px-5 py-4">Nama kategori</th><th class="px-5 py-4">Jenis</th><th class="px-5 py-4">Catatan terhubung</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Aksi</th></tr></thead><tbody class="divide-y divide-[#17383B]/8">@forelse($categories as $category)<tr><td class="px-5 py-4 font-bold">{{ $category->name }}</td><td class="px-5 py-4">{{ $category->kind==='material'?'Bahan':'Operasional' }}</td><td class="px-5 py-4">{{ $category->expenses_count }}</td><td class="px-5 py-4">{{ $category->is_active?'Aktif':'Nonaktif' }}</td><td class="px-5 py-4"><div class="flex gap-3"><a class="font-bold text-[#124f53] underline" href="{{ route('admin.expense-categories.edit',$category) }}">Edit</a>@if($category->is_active)<form method="POST" action="{{ route('admin.expense-categories.destroy',$category) }}" onsubmit="return confirm('Nonaktifkan kategori ini?')">@csrf @method('DELETE')<button class="font-semibold text-red-700 underline">Nonaktifkan</button></form>@endif</div></td></tr>@empty<tr><td colspan="5" class="px-5 py-12 text-center">Belum ada kategori pengeluaran.</td></tr>@endforelse</tbody></table></div><div class="border-t border-[#17383B]/10 px-5 py-4">{{ $categories->links() }}</div></div>
 @endsection

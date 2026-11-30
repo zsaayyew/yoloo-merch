@@ -1,13 +1,11 @@
-{{--
-    PAGE-ADM-004 - Daftar Produk
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Catatan : Route /admin/products.
-    Status  : placeholder, belum diimplementasikan.
---}}
+{{-- PAGE-ADM-004: product catalog management. --}}
 @extends('layouts.admin')
-
-@section('title', 'Daftar Produk')
-
+@section('title', 'Katalog Produk')
 @section('content')
-    {{-- Isi halaman ditulis di sini saat fitur dikerjakan. --}}
+<div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Katalog</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">Produk</h1><p class="mt-2 text-sm text-[#17383B]/70">Kelola produk, foto, spesifikasi, opsi, dan status publikasi.</p></div><div class="flex gap-2"><a href="{{ route('admin.categories.index') }}" class="inline-flex min-h-12 items-center rounded-full border border-[#17383B]/20 bg-white px-5 font-bold text-[#17383B] hover:bg-[#DDF4F1]">Kategori</a><a href="{{ route('admin.products.create') }}" class="inline-flex min-h-12 items-center rounded-full bg-[#17383B] px-5 font-bold text-white">Tambah produk <span class="ml-2">+</span></a></div></header>
+    <div class="overflow-hidden rounded-3xl border border-[#17383B]/10 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[52rem] text-left text-sm"><thead class="bg-[#DDF4F1]"><tr><th class="px-5 py-4">Produk</th><th class="px-5 py-4">Kategori</th><th class="px-5 py-4">Model harga</th><th class="px-5 py-4">Foto</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Aksi</th></tr></thead><tbody class="divide-y divide-[#17383B]/10">
+        @forelse ($products as $product)<tr class="hover:bg-[#F8F8F8]"><td class="px-5 py-4"><span class="font-bold text-[#17383B]">{{ $product->name }}</span><span class="mt-1 block text-xs text-[#17383B]/60">{{ $product->slug }}</span></td><td class="px-5 py-4">{{ $product->category?->name ?? '—' }}</td><td class="px-5 py-4">{{ \App\Services\Catalog\CatalogData::PRICE_MODELS[$product->price_model] ?? $product->price_model }}</td><td class="px-5 py-4">{{ $product->images_count }} foto</td><td class="px-5 py-4"><span class="rounded-full px-3 py-1 text-xs font-bold {{ $product->status === 'active' ? 'bg-[#DDF4F1] text-[#124f53]' : 'bg-gray-100 text-gray-600' }}">{{ ['active' => 'Aktif', 'draft' => 'Draft', 'archived' => 'Diarsipkan'][$product->status] ?? $product->status }}</span></td><td class="px-5 py-4"><div class="flex gap-3"><a class="font-bold text-[#124f53] underline underline-offset-4" href="{{ route('admin.products.edit', $product) }}">Edit</a>@if ($product->status !== 'archived')<form method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Arsipkan produk ini?')">@csrf @method('DELETE')<button class="font-semibold text-red-700 underline underline-offset-4">Arsipkan</button></form>@endif</div></td></tr>@empty<tr><td colspan="6" class="px-5 py-12 text-center"><p class="font-bold text-[#17383B]">Belum ada produk katalog.</p><p class="mt-1 text-sm text-[#17383B]/65">Produk yang Anda tambahkan akan dikelola dari sini.</p></td></tr>@endforelse
+        </tbody></table></div>@if ($products->hasPages())<div class="border-t border-[#17383B]/10 px-5 py-4">{{ $products->links() }}</div>@endif</div>
+</div>
 @endsection

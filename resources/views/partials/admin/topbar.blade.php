@@ -2,11 +2,11 @@
     ADM - Header dashboard (nama pengguna, role, logout)
     Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
 --}}
-<header class="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
-    <div class="text-sm text-gray-600">
+<header class="sticky top-0 z-20 flex min-h-14 items-center justify-between border-b border-[#17383B]/10 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+    <div class="text-sm text-[#17383B]/70">
         @auth
-            <span class="font-medium text-gray-900">{{ auth()->user()->name }}</span>
-            <span class="ml-1 rounded bg-gray-100 px-2 py-0.5 text-xs uppercase tracking-wide text-gray-600">
+            <span class="font-bold text-[#17383B]">{{ auth()->user()->name }}</span>
+            <span class="ml-1 rounded-full bg-[#DDF4F1] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-[#124f53]">
                 {{ auth()->user()->role?->label ?? 'Tanpa role' }}
             </span>
         @endauth
@@ -15,7 +15,7 @@
     @auth
         <form method="POST" action="{{ route('admin.logout') }}">
             @csrf
-            <button type="submit" class="text-sm font-medium text-gray-600 hover:text-gray-900">Keluar</button>
+            <button type="submit" class="min-h-10 rounded-full border border-[#17383B]/15 px-4 text-sm font-bold text-[#17383B] hover:bg-[#DDF4F1]">Keluar</button>
         </form>
     @endauth
 </header>

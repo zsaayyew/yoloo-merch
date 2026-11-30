@@ -2,9 +2,27 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 class Refund extends Model
 {
-    //
+    protected $fillable = [
+        'order_id', 'payment_id', 'refunded_at', 'amount', 'method_code', 'reference', 'reason', 'status', 'recorded_by_user_id',
+    ];
+
+    protected function casts(): array
+    {
+        return ['refunded_at' => 'datetime', 'amount' => 'integer'];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(fn () => throw new LogicException('Catatan refund tidak boleh dihapus.'));
+    }
+
+    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
+    public function payment(): BelongsTo { return $this->belongsTo(Payment::class); }
+    public function recordedBy(): BelongsTo { return $this->belongsTo(User::class, 'recorded_by_user_id'); }
 }

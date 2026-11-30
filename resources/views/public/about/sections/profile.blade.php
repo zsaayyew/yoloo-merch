@@ -17,13 +17,9 @@
         </div>
 
         <div class="max-w-2xl text-base leading-7 text-[#181818]/75 sm:text-lg sm:leading-8">
-            <p class="mb-3 font-bold text-[#14747b]">Merchandise custom dan layanan printing.</p>
-            <p>
-                YOLOO Merch menyediakan jasa pembuatan merchandise custom serta layanan cetak berdasarkan produk yang tersedia dalam katalog.
-            </p>
-            <p class="mt-4">
-                Layanan ini ditujukan bagi individu, mahasiswa, organisasi, komunitas, dan pihak lain yang mencari merchandise. Pilihan produk beserta variasinya dapat dilihat melalui katalog.
-            </p>
+            <p class="mb-3 font-bold text-[#14747b]">{{ $aboutContent['about_tagline'] ?? 'Solusi merchandise personal untuk setiap ide.' }}</p>
+            <p>{{ $aboutContent['about_paragraph_1'] ?? 'YOLOO Merch adalah layanan pembuatan merchandise yang berfokus pada solusi personal untuk kebutuhan brand, komunitas, maupun individu.' }}</p>
+            <p class="mt-4">{{ $aboutContent['about_paragraph_2'] ?? 'Kami menyediakan merchandise custom dan layanan printing. Pilihan produk dan variasi yang tersedia dapat dijelajahi melalui katalog.' }}</p>
             @if (\Illuminate\Support\Facades\Route::has('catalog.index'))
                 <a href="{{ route('catalog.index') }}"
                    class="mt-6 inline-flex items-center font-bold text-[#124f53] underline decoration-[#58C0C8] decoration-2 underline-offset-4 hover:decoration-[#181818] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#14747b]">

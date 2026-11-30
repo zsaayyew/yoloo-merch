@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreRefundRequest extends FormRequest
@@ -12,7 +11,7 @@ class StoreRefundRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->isOwner() ?? false;
     }
 
     /**
@@ -23,7 +22,11 @@ class StoreRefundRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'refunded_at' => ['required', 'date'],
+            'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
+            'method_code' => ['required', 'string', 'max:30'],
+            'reference' => ['nullable', 'string', 'max:150'],
+            'reason' => ['required', 'string', 'min:5', 'max:2000'],
         ];
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class VoidPaymentRequest extends FormRequest
@@ -12,7 +11,7 @@ class VoidPaymentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->isOwner() ?? false;
     }
 
     /**
@@ -22,8 +21,6 @@ class VoidPaymentRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            //
-        ];
+        return ['reason' => ['required', 'string', 'min:5', 'max:2000']];
     }
 }

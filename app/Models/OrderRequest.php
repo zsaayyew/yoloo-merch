@@ -18,6 +18,7 @@ class OrderRequest extends Model
     protected $fillable = [
         'code',
         'customer_id',
+        'customer_name_snapshot',
         'channel',
         'status',
         'product_id',

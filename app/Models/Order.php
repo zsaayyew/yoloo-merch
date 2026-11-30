@@ -20,6 +20,7 @@ class Order extends Model
     protected $fillable = [
         'code',
         'customer_id',
+        'customer_name_snapshot',
         'type',
         'channel',
         'source_request_id',
@@ -34,6 +35,9 @@ class Order extends Model
         'payment_terms_note',
         'fulfillment',
         'notes',
+        'internal_notes',
+        'created_by_user_id',
+        'updated_by_user_id',
         'cancellation_reason',
         'cancelled_at',
         'ordered_at',
@@ -75,5 +79,25 @@ class Order extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(OrderAttachment::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function statusHistory(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)->orderBy('changed_at');
     }
 }

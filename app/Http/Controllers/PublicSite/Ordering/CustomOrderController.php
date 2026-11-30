@@ -90,7 +90,7 @@ class CustomOrderController extends Controller
             'orderRequest' => $orderRequest,
             'whatsappUrl' => $this->orderSubmissionService->whatsappUrl(
                 $orderRequest->code,
-                $orderRequest->customer->name,
+                $orderRequest->customer_name_snapshot ?? $orderRequest->customer->name,
                 isCustomRequest: true,
             ),
         ]);

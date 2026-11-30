@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePaymentRequest extends FormRequest
@@ -12,7 +11,7 @@ class StorePaymentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->hasRole('admin', 'owner') ?? false;
     }
 
     /**
@@ -23,7 +22,10 @@ class StorePaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'paid_at' => ['required', 'date'],
+            'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
+            'reference' => ['nullable', 'string', 'max:150'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

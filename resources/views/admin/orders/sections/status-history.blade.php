@@ -1,6 +1,1 @@
-{{--
-    PAGE-FIN-002 - Section 'status-history' (Detail Order / Request)
-    Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
-    Catatan : Partial khusus halaman ini; di-include dari file halaman utama.
-    Status  : placeholder, belum diimplementasikan.
---}}
+<section class="rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-6"><h2 class="text-lg font-black text-[#17383B]">Riwayat status</h2><ol class="mt-4 space-y-3">@forelse($order->statusHistory as $history)<li class="flex gap-3 border-l-2 border-[#59C4C8] pl-4"><div class="min-w-0 flex-1"><p class="font-bold text-[#17383B]">{{ $history->new_status->label() }}@if($history->previous_status) <span class="font-normal text-[#17383B]/55">dari {{ $history->previous_status->label() }}</span>@endif</p>@if($history->note)<p class="mt-1 whitespace-pre-line text-sm text-[#17383B]/70">{{ $history->note }}</p>@endif<div class="mt-1 text-xs text-[#17383B]/55">{{ $history->changed_at?->format('d/m/Y H:i') }} · {{ $history->changedBy?->name ?? 'Sistem' }}</div></div></li>@empty<li class="rounded-xl bg-[#F7FAF9] p-4 text-sm text-[#17383B]/60">Belum ada perubahan status.</li>@endforelse</ol></section>

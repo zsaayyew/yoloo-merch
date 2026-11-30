@@ -19,7 +19,7 @@
     @if (\Illuminate\Support\Facades\Route::has('custom-orders.create'))
         <button type="submit" name="intent" value="quotation" data-catalog-quotation
                 class="min-h-12 rounded-full border border-[#a6501e] bg-[#fff5ec] px-5 py-2.5 text-sm font-bold text-[#743914] hover:bg-[#ffe8d6] disabled:cursor-not-allowed disabled:opacity-55">
-            Minta penawaran
+            Ajukan Custom
         </button>
     @endif
 
