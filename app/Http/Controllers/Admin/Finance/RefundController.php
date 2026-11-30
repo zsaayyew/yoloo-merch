@@ -13,6 +13,7 @@ use App\Services\Finance\PaymentLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
+/** PRD-05 FIN - Catat refund manual, Owner saja (FIN-FR-019). Aturan ada di RefundService. */
 class RefundController extends Controller
 {
     public function store(StoreRefundRequest $request, Payment $payment, PaymentLedgerService $ledger, AuditLogger $audit): RedirectResponse

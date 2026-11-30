@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin\Finance;
 
+use App\Enums\ExpenseType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Finance\ExpenseCategoryRequest;
 use App\Models\ExpenseCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
+/** PRD-05 FIN - Kategori pengeluaran (FIN-FR-012). Tidak ada hapus; kategori dinonaktifkan. */
 class ExpenseCategoryController extends Controller
 {
     public function index(): View

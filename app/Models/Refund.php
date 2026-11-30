@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
+/**
+ * PRD-05 FIN — Catatan refund manual (FIN-FR-019). Hanya Owner yang mencatat.
+ * Hanya status Selesai yang mengurangi Pembayaran Bersih.
+ * Tidak boleh dihapus (FIN-BR-009).
+ */
 class Refund extends Model
 {
     protected $fillable = [

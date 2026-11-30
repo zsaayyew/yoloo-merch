@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Finance;
 
+use App\Enums\ExpenseType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Finance\ExpenseRequest;
 use App\Models\Expense;
@@ -13,6 +14,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
+/** PRD-05 FIN - Pengeluaran: daftar, tambah, ubah, hapus (FIN-FR-012). */
 class ExpenseController extends Controller
 {
     public function index(Request $request): View

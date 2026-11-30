@@ -12,6 +12,7 @@ use App\Services\Finance\PaymentLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
+/** PRD-05 FIN - Catat pembayaran QRIS (FIN-FR-008). Aturan ada di PaymentService. */
 class PaymentController extends Controller
 {
     public function store(StorePaymentRequest $request, Order $order, PaymentLedgerService $ledger): RedirectResponse

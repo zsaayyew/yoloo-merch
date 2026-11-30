@@ -4,21 +4,17 @@ namespace App\Http\Requests\Admin\Finance;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** PRD-05 FIN | FIN-FR-009 - Void pembayaran (Owner). Alasan wajib. */
 class VoidPaymentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    protected $errorBag = 'void';
+
     public function authorize(): bool
     {
         return $this->user()?->isOwner() ?? false;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return ['reason' => ['required', 'string', 'min:5', 'max:2000']];

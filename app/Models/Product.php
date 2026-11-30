@@ -2,10 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[Fillable([
+    'category_id',
+    'name',
+    'slug',
+    'description',
+    'specifications',
+    'price_model',
+    'allows_direct_purchase',
+    'status',
+])]
 class Product extends Model
 {
     protected $fillable = ['category_id', 'name', 'slug', 'description', 'specifications', 'price_model', 'allows_direct_purchase', 'status'];

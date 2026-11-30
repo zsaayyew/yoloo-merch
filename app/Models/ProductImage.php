@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[Fillable(['product_id', 'path', 'alt_text', 'is_primary', 'sort_order'])]
 class ProductImage extends Model
 {
     protected $fillable = ['product_id', 'path', 'alt_text', 'is_primary', 'sort_order'];

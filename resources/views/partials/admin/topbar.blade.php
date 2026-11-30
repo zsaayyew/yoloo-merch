@@ -1,6 +1,7 @@
 {{--
     ADM - Header dashboard (nama pengguna, role, logout)
     Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
+    Catatan : Warna mengikuti palet website publik (teal #14747b, ink #181818).
 --}}
 <header class="sticky top-0 z-20 flex min-h-14 items-center justify-between border-b border-[#17383B]/10 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
     <div class="text-sm text-[#17383B]/70">

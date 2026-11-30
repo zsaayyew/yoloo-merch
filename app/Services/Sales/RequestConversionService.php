@@ -134,7 +134,7 @@ class RequestConversionService
                     'unit_price' => $unitPrice,
                     'subtotal' => $itemSubtotal,
                     'price_status' => OrderItem::PRICE_FINAL,
-                    'description' => trim($locked->description."\n\n".($locked->specification ?? '')),
+                    'description' => trim($locked->description."\n\n".($locked->specification ?? '').$quantityNote),
                 ]);
 
                 // Catatan awal histori order (previous_status kosong).

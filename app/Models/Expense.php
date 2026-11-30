@@ -4,7 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * PRD-05 FIN - Pengeluaran (FIN-FR-012).
+ * Soft delete + alasan + pengguna penghapus (hanya Owner yang boleh menghapus).
+ */
 class Expense extends Model
 {
     protected $fillable = [

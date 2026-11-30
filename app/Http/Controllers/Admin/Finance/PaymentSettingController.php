@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * PRD-05 FIN - Pengaturan QRIS (FIN-FR-020).
+ * Owner dan Admin boleh melihat; hanya Owner yang boleh mengubah (diatur policy).
+ */
 class PaymentSettingController extends Controller
 {
     public function show(): View

@@ -28,6 +28,7 @@ class OrderPolicy
         return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
+    /** Ubah status pengerjaan (kecuali pembatalan). */
     public function update(User $user, Order $order): bool
     {
         return $user->hasRole(Role::ADMIN, Role::OWNER);

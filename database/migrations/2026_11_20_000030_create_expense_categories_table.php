@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 /*
  * Tabel   : expense_categories
  * Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
- * Catatan : kerangka. Kolom final ditulis pemilik domain saat fitur dikerjakan,
- *           mengacu ke Master PRD (bagian J Data requirements) dan ERD bersama.
+ * Catatan : kategori pengeluaran (FIN-FR-012). Setiap kategori punya jenis (ExpenseType):
+ *           pembelian bahan atau biaya operasional. Kategori tidak dihapus, hanya dinonaktifkan.
  */
 return new class extends Migration
 {
@@ -16,7 +16,9 @@ return new class extends Migration
     {
         Schema::create('expense_categories', function (Blueprint $table) {
             $table->id();
-            // TODO: kolom sesuai Master PRD dan ERD final.
+            $table->string('name', 100)->unique();
+            $table->string('type', 30)->index();                  // ExpenseType
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }

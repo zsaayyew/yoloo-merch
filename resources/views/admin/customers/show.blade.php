@@ -120,4 +120,6 @@
             </div>
         </section>
     </div>
-@endsection
+    @include('admin.customers.sections.status-toggle', ['customer' => $customer])
+    @endsection
+

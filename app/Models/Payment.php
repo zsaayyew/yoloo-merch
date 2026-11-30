@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
+/**
+ * PRD-05 FIN — Catatan pembayaran QRIS (FIN-FR-008, FIN-FR-009).
+ * Tidak boleh dihapus (FIN-BR-009): salah catat diselesaikan dengan Void oleh Owner.
+ * Ubah hanya lewat service Finance, bukan langsung dari controller.
+ */
 class Payment extends Model
 {
     protected $fillable = [

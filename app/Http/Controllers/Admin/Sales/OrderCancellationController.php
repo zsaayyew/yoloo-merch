@@ -10,6 +10,10 @@ use App\Services\Finance\FinanceRuleException;
 use App\Services\Sales\StatusTransitionService;
 use Illuminate\Http\RedirectResponse;
 
+/**
+ * PRD-05 FIN - Pembatalan transaksi (FIN-FR-016). Owner saja, alasan wajib.
+ * Payment dan refund tetap tersimpan; pengembalian dana dicatat terpisah lewat refund.
+ */
 class OrderCancellationController extends Controller
 {
     public function update(CancelOrderRequest $request, Order $order, StatusTransitionService $transitions): RedirectResponse

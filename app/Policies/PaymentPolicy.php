@@ -6,59 +6,42 @@ use App\Models\Payment;
 use App\Models\Role;
 use App\Models\User;
 
+/**
+ * PRD-05 FIN - Pembayaran (FIN-FR-008, FIN-FR-009).
+ * Admin dan Owner boleh mencatat; Void hanya Owner. Payment tidak pernah dihapus (FIN-BR-009).
+ */
 class PaymentPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
         return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, Payment $payment): bool
     {
         return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
     public function create(User $user): bool
     {
         return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, Payment $payment): bool
     {
         return $user->isOwner();
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(User $user, Payment $payment): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, Payment $payment): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, Payment $payment): bool
     {
         return false;

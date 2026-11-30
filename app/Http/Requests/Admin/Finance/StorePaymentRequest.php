@@ -4,21 +4,20 @@ namespace App\Http\Requests\Admin\Finance;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * PRD-05 FIN | FIN-FR-008 - Catat pembayaran QRIS.
+ * Aturan "tidak melebihi sisa tagihan" ada di PaymentService, bukan di sini.
+ */
 class StorePaymentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    protected $errorBag = 'payment';
+
     public function authorize(): bool
     {
         return $this->user()?->hasRole('admin', 'owner') ?? false;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [

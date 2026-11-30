@@ -356,6 +356,39 @@ class OrderController extends Controller
         $orderStatusOptions = collect($transitions->allowedOrderTransitions($order->status, $requestOwner = auth()->user()->isOwner()));
         if ($hasUnfinalizedItems) $orderStatusOptions = $orderStatusOptions->reject(fn ($status) => $status !== OrderStatus::Cancelled);
 
+        // Status pengerjaan, histori, pembayaran, dan refund (FIN-FR-008, 009, 010, 016, 019).
+        $isOwner = auth()->user()?->isOwner() ?? false;
+
+        $payments = Payment::query()
+            ->where('order_id', $order->id)
+            ->with(['recordedBy', 'voidedBy'])
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $refunds = Refund::query()
+            ->where('order_id', $order->id)
+            ->with(['payment', 'recordedBy'])
+            ->orderByDesc('refund_date')
+            ->orderByDesc('id')
+            ->get();
+
+        try {
+            $ledger = $ledgerService->summary($order);
+            $ledgerError = null;
+        } catch (FinanceRuleException $e) {
+            $ledger = null;
+            $ledgerError = $e->getMessage();
+        }
+
+        $refundable = $payments
+            ->mapWithKeys(fn (Payment $payment) => [
+                $payment->id => $payment->isValid()
+                    ? max(0, (int) $payment->amount - $ledgerService->completedRefundsForPayment($payment))
+                    : 0,
+            ])
+            ->all();
+
         return view('admin.orders.show', [
             'order' => $order,
             'orderRequest' => null,

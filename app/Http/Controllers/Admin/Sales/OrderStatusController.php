@@ -11,6 +11,7 @@ use App\Services\Sales\StatusTransitionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
+/** PRD-05 FIN - Ubah status pengerjaan order (FIN-FR-010). Aturan ada di StatusTransitionService. */
 class OrderStatusController extends Controller
 {
     public function update(UpdateOrderStatusRequest $request, Order $order, StatusTransitionService $transitions): RedirectResponse
