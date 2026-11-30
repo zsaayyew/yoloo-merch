@@ -76,4 +76,9 @@ class Order extends Model
     {
         return $this->hasMany(OrderAttachment::class);
     }
+
+    public function paymentProofs(): HasMany
+    {
+        return $this->hasMany(PaymentProof::class);
+    }
 }

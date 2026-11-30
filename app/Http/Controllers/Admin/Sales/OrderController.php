@@ -106,7 +106,7 @@ class OrderController extends Controller
     ): View {
         Gate::authorize('view', $order);
 
-        $order->load(['customer', 'items', 'sourceRequest']);
+        $order->load(['customer', 'items', 'sourceRequest', 'paymentProofs.payment', 'paymentProofs.reviewedBy']);
 
         $itemIds = $order->items->pluck('id');
 
@@ -162,6 +162,7 @@ class OrderController extends Controller
             'ledger' => $ledger,
             'ledgerError' => $ledgerError,
             'payments' => $payments,
+            'paymentProofs' => $order->paymentProofs->sortByDesc('id')->values(),
             'refunds' => $refunds,
             'refundable' => $refundable,
             'statusHistory' => OrderStatusHistory::query()
@@ -188,8 +189,7 @@ class OrderController extends Controller
         OrderRequest $orderRequest,
         StatusTransitionService $transitions,
         RequestConversionService $conversion,
-    ): View
-    {
+    ): View {
         // Request tidak punya policy sendiri; hak lihat sama dengan order.
         Gate::authorize('viewAny', Order::class);
 
@@ -207,7 +207,7 @@ class OrderController extends Controller
             'attachments' => $attachments,
             // Pilihan status manual diambil dari aturan tim; "Penawaran Dikirim" lewat form penawaran.
             'manualTargets' => collect($transitions->allowedRequestTransitions($orderRequest->status))
-                ->reject(fn ($status) => $status === \App\Enums\RequestStatus::QuotationSent)
+                ->reject(fn ($status) => $status === RequestStatus::QuotationSent)
                 ->mapWithKeys(fn ($status) => [$status->value => $status->label()])
                 ->all(),
             'canQuote' => QuotationService::canQuote($orderRequest),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\PublicSite\Ordering;
 
+use App\Enums\OrderType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicSite\CheckoutCustomerRequest;
 use App\Http\Requests\PublicSite\SubmitOrderRequest;
@@ -11,6 +12,7 @@ use App\Services\Ordering\CartService;
 use App\Services\Ordering\OrderSubmissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -21,8 +23,10 @@ use Illuminate\View\View;
 class CheckoutController extends Controller
 {
     private const SESSION_CUSTOMER = 'ordering.checkout_customer';
+
     private const SESSION_SEEN_PRICES = 'ordering.checkout_seen_prices';
-    private const SESSION_ORDER_CODES = 'ordering.order_codes';
+
+    public const SESSION_ORDER_CODES = 'ordering.order_codes';
 
     public function __construct(
         private readonly CartService $cartService,
@@ -114,7 +118,7 @@ class CheckoutController extends Controller
         $request->session()->put(self::SESSION_ORDER_CODES, array_values(array_unique($codes)));
         $request->session()->forget([self::SESSION_CUSTOMER, self::SESSION_SEEN_PRICES]);
 
-        return redirect()->route('orders.success', $order->code);
+        return redirect()->route('orders.payment', $order->code);
     }
 
     /** PAGE-ORD-004: konfirmasi, hanya untuk sesi pengirim. */
@@ -122,16 +126,21 @@ class CheckoutController extends Controller
     {
         abort_unless(in_array($code, $request->session()->get(self::SESSION_ORDER_CODES, []), true), 404);
 
-        $order = Order::with(['customer', 'items.attachments'])->where('code', $code)->firstOrFail();
+        $order = Order::with(['customer', 'items.attachments', 'paymentProofs.payment', 'paymentProofs.reviewedBy'])
+            ->where('code', $code)
+            ->firstOrFail();
+
+        abort_unless($order->type === OrderType::Direct, 404);
 
         return view('public.orders.success', [
             'order' => $order,
+            'latestPaymentProof' => $order->paymentProofs->sortByDesc('id')->first(),
             'whatsappUrl' => $this->submissionService->whatsappUrl($order->code, $order->customer->name),
         ]);
     }
 
     /** Lampiran desain sementara, dikelompokkan per cart_item_id. */
-    private function itemAttachments(array $summary): \Illuminate\Support\Collection
+    private function itemAttachments(array $summary): Collection
     {
         return $this->attachmentService->pendingForCartItems(
             $summary['rows']->map(fn (array $row) => $row['item']->id)->all()
