@@ -2041,3 +2041,18 @@ ERD final disepakati bersama anggota 4 dan koordinator. Entitas baru yang diusul
 | PRD-01 | Tidak ada pertukaran langsung | Tidak ada | Identitas usaha pada invoice mengikuti konten profil dari PRD-04. |
 | FIN internal — QRIS Configuration | Owner mengelola konfigurasi QRIS dan teks instruksi. | Admin membaca konfigurasi aktif untuk mengirim instruksi manual melalui WhatsApp setelah total final dan nominal pembayaran disepakati. | Konfigurasi dimiliki FIN-FR-020; Admin read-only, perubahan dicatat audit log. |
 
+
+## 20. ADDENDUM DISETUJUI: PEMBAYARAN ONLINE ORDER DIRECT
+
+Keputusan pengguna pada 30 November 2026 mengubah alur pembayaran order direct website (`WEB-*`). Addendum ini menjadi aturan terbaru dan mengesampingkan pernyataan yang bertentangan di bagian 8.1, 9.5, 13, 17, dan 19. Custom request (`REQ-*`) tetap tidak memiliki pembayaran online.
+
+1. Keranjang, checkout, ringkasan, dan email penerimaan tetap tidak menampilkan QRIS. Setelah order direct berhasil dibuat, pelanggan diarahkan ke halaman `/pesanan/bayar/{kode}`. Halaman ini hanya dapat dibuka oleh sesi yang mengirim order tersebut.
+2. Halaman pembayaran menampilkan kode, item snapshot dan estimasi dari database (`estimated_total`, atau `total` jika nilai estimasi kosong), QRIS aktif yang dikonfigurasi Owner di FIN, serta penjelasan bahwa admin akan menghubungi pelanggan melalui WhatsApp jika harga final berbeda.
+3. QRIS tetap statis dan pembayaran tetap dilakukan di luar sistem. Sistem tidak terhubung ke payment gateway dan tidak memverifikasi transaksi QRIS secara otomatis. Pelanggan dapat mengunggah bukti JPG, PNG, atau PDF, maksimum 10 MB. Server memeriksa MIME dari isi file, mengganti nama file dengan nama acak, dan menyimpannya di disk privat `local`.
+4. Setelah upload, halaman pesanan menampilkan "Bukti pembayaran diterima, menunggu verifikasi admin". Bukti belum menjadi Payment dan status pembayaran tetap Belum Dibayar sampai diverifikasi.
+5. Admin/Owner memeriksa bukti di detail order dan mengunduhnya melalui route yang memerlukan autentikasi. Admin dapat memverifikasi dengan nominal/tanggal/referensi yang terlihat pada bukti atau menolak dengan alasan. Verifikasi wajib membuat Payment QRIS melalui `PaymentService` FIN, sehingga aturan saldo, status pembayaran, dan duplikasi tetap memakai mekanisme yang sama. Verifikasi dan penolakan dicatat di AuditLogger.
+6. Bukti yang ditolak dapat diganti pelanggan melalui halaman pembayaran pada sesi yang sama. Status bukti diturunkan dari kolom review; tidak ada nilai enum/status baru. Pilihan "Bayar nanti / saat pickup" tetap membuka halaman keberhasilan lama.
+7. FIN menjadi pemilik `PaymentProof`, tabel/migration, service penyedia instruksi QRIS dan service review bukti. ORD memiliki halaman pembayaran publik dan route upload, tetapi hanya meminta data QRIS melalui service FIN. Order custom tidak diarahkan ke halaman pembayaran.
+8. Jika pembayaran terverifikasi kemudian total final diturunkan hingga lebih kecil dari Pembayaran Bersih, FIN mewajibkan refund selisih sesuai aturan refund yang sudah ada sebelum total diubah.
+
+Kriteria penerimaan perubahan ini mencakup: halaman bayar menunjukkan nilai database; upload valid tersimpan privat; format salah dan file lebih dari 10 MB ditolak; sesi lain tidak dapat membuka halaman bayar; Admin dapat memverifikasi melalui Payment FIN; tindakan verifikasi/penolakan diaudit; dan alur bayar nanti serta custom request tetap berjalan.

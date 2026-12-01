@@ -12,11 +12,29 @@
 
 @section('content')
     <section class="mx-auto max-w-3xl px-4 py-10 sm:py-14">
+        @if (session('success'))
+            <p class="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900" role="status">{{ session('success') }}</p>
+        @endif
         <div class="text-center">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">✓</div>
             <h1 class="mt-4 text-3xl font-bold text-gray-900">Pesanan berhasil dikirim</h1>
             <p class="mt-2 text-gray-600">Simpan kode pesanan ini. Tunjukkan atau sebutkan saat menghubungi admin dan saat mengambil pesanan.</p>
         </div>
+
+        @if ($latestPaymentProof?->isPending())
+            <div class="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm leading-6 text-teal-950" role="status">
+                Bukti pembayaran diterima, menunggu verifikasi admin.
+            </div>
+        @elseif ($latestPaymentProof?->rejection_reason)
+            <div class="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900" role="alert">
+                Bukti pembayaran ditolak: {{ $latestPaymentProof->rejection_reason }}
+                <a href="{{ route('orders.payment', $order->code) }}" class="ml-1 font-semibold underline">Unggah bukti baru</a>
+            </div>
+        @elseif ($latestPaymentProof?->payment_id)
+            <div class="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-900" role="status">
+                Pembayaran telah diverifikasi oleh admin.
+            </div>
+        @endif
 
         @include('public.orders.sections.confirmation-details')
 

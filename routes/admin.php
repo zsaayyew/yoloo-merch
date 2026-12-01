@@ -9,9 +9,6 @@
 | middleware auth + active, dan role:owner untuk aksi khusus Owner.
 | Daftar route lengkap ada di dokumen rancangan bagian 4.5.
 */
-use App\Http\Controllers\Admin\Finance\ExpenseCategoryController;
-use App\Http\Controllers\Admin\Finance\ExpenseController;
-use App\Http\Controllers\Admin\Finance\PaymentSettingController;
 use App\Http\Controllers\Admin\Account\UserController;
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Catalog\CategoryController;
@@ -27,6 +24,10 @@ use App\Http\Controllers\Admin\Content\MediaController;
 use App\Http\Controllers\Admin\Content\SiteSettingController;
 use App\Http\Controllers\Admin\Content\TestimonialController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\Finance\ExpenseCategoryController;
+use App\Http\Controllers\Admin\Finance\ExpenseController;
+use App\Http\Controllers\Admin\Finance\PaymentController;
+use App\Http\Controllers\Admin\Finance\PaymentProofController;
 use App\Http\Controllers\Admin\Content\GalleryItemController;
 use App\Http\Controllers\Admin\Content\GalleryCategoryController;
 use App\Http\Controllers\Admin\Content\TestimonialController;
@@ -70,7 +71,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // PRD-05 FIN - pengaturan QRIS (FIN-FR-020): semua boleh melihat, hanya Owner yang boleh mengubah
         Route::get('payment-settings', [PaymentSettingController::class, 'index'])->name('payment-settings.index');
         Route::put('payment-settings/qris', [PaymentSettingController::class, 'update'])->name('payment-settings.update');
-                // PRD-05 FIN - pengeluaran (FIN-FR-012)
+        // PRD-05 FIN - pengeluaran (FIN-FR-012)
         Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
         Route::get('expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
         Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
@@ -238,6 +239,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // PRD-05 FIN - pembayaran, void, refund (FIN-FR-008, 009, 019; void dan refund: Owner via policy)
         Route::post('orders/{order}/payments', [PaymentController::class, 'store'])
             ->whereNumber('order')->name('orders.payments.store');
+        Route::get('orders/{order}/payment-proofs/{paymentProof}/download', [PaymentProofController::class, 'download'])
+            ->whereNumber('order')->whereNumber('paymentProof')->name('orders.payment-proofs.download');
+        Route::post('orders/{order}/payment-proofs/{paymentProof}/verify', [PaymentProofController::class, 'verify'])
+            ->whereNumber('order')->whereNumber('paymentProof')->name('orders.payment-proofs.verify');
+        Route::post('orders/{order}/payment-proofs/{paymentProof}/reject', [PaymentProofController::class, 'reject'])
+            ->whereNumber('order')->whereNumber('paymentProof')->name('orders.payment-proofs.reject');
         Route::post('payments/{payment}/void', [PaymentVoidController::class, 'store'])
             ->whereNumber('payment')->name('payments.void');
         Route::post('payments/{payment}/refunds', [RefundController::class, 'store'])

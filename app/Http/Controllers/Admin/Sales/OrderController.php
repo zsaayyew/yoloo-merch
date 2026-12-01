@@ -339,6 +339,7 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
+        $order->load(['customer', 'items', 'sourceRequest', 'paymentProofs.payment', 'paymentProofs.reviewedBy']);
         $order->load(['customer', 'items', 'sourceRequest', 'payments.refunds', 'refunds.payment', 'invoices.snapshot', 'invoices.revises', 'statusHistory.changedBy']);
 
         $itemIds = $order->items->pluck('id');
@@ -394,6 +395,21 @@ class OrderController extends Controller
             'orderRequest' => null,
             'customer' => $order->customer,
             'attachments' => $attachments,
+            'isOwner' => $isOwner,
+            'ledger' => $ledger,
+            'ledgerError' => $ledgerError,
+            'payments' => $payments,
+            'paymentProofs' => $order->paymentProofs->sortByDesc('id')->values(),
+            'refunds' => $refunds,
+            'refundable' => $refundable,
+            'statusHistory' => OrderStatusHistory::query()
+                ->where('order_id', $order->id)
+                ->with('changedBy')
+                ->orderByDesc('changed_at')
+                ->orderByDesc('id')
+                ->get(),
+            // Pilihan status manual; pembatalan punya tombol sendiri (Owner).
+            'statusTargets' => collect($transitions->allowedOrderTransitions($order->status, $isOwner))
             'ledger' => $ledger->summarizeOrder($order),
             'hasUnfinalizedItems' => $hasUnfinalizedItems,
             'orderStatusTargets' => $orderStatusOptions
@@ -407,8 +423,7 @@ class OrderController extends Controller
         OrderRequest $orderRequest,
         StatusTransitionService $transitions,
         RequestConversionService $conversion,
-    ): View
-    {
+    ): View {
         // Request tidak punya policy sendiri; hak lihat sama dengan order.
         Gate::authorize('viewAny', Order::class);
 
@@ -426,7 +441,7 @@ class OrderController extends Controller
             'attachments' => $attachments,
             // Pilihan status manual diambil dari aturan tim; "Penawaran Dikirim" lewat form penawaran.
             'manualTargets' => collect($transitions->allowedRequestTransitions($orderRequest->status))
-                ->reject(fn ($status) => $status === \App\Enums\RequestStatus::QuotationSent)
+                ->reject(fn ($status) => $status === RequestStatus::QuotationSent)
                 ->mapWithKeys(fn ($status) => [$status->value => $status->label()])
                 ->all(),
             'canQuote' => QuotationService::canQuote($orderRequest),

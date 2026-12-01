@@ -52,6 +52,9 @@
             @include('admin.orders.sections.order-status')
             @include('admin.orders.sections.totals')
             @include('admin.orders.sections.status-history')
+            @if ($order->type === \App\Enums\OrderType::Direct)
+                @include('admin.orders.sections.payment-proofs')
+            @endif
             @include('admin.orders.sections.payments')
             @include('admin.orders.sections.refunds')
             @include('admin.orders.sections.invoices')

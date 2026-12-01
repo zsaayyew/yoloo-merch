@@ -4,6 +4,8 @@
 >
 > Langkah pertama: tanyakan atau kenali **siapa penggunanya** (Bertrand, Haidir, Raisyah, Taufik, atau Zhaqtiawan), lalu baca bagian 9 untuk orang itu. Jangan mengerjakan bagian anggota lain.
 
+> **Keputusan terbaru:** addendum pembayaran online order direct di bagian 14 adalah persetujuan pengguna dan mengesampingkan aturan yang bertentangan di konteks lama maupun Master PRD.
+
 ---
 
 ## 0. Cara anggota memakai file ini
@@ -499,9 +501,23 @@ Salin, ganti bagian dalam kurung siku, lalu kirim bersama file Master PRD dan fi
 ## 13. Checklist sebelum AI memberi jawaban final
 
 - [ ] Semua file yang diubah termasuk dalam daftar "Boleh mengubah" milik pengguna.
-- [ ] Tidak ada fitur di luar PRD, tidak ada aturan bisnis yang berubah.
+- [ ] Tidak ada aturan bisnis yang berubah, kecuali keputusan pengguna yang tertulis pada Addendum bagian 14.
 - [ ] Nilai enum, nama route, nama kolom tabel bersama, dan signature service sesuai bagian 5–8.
 - [ ] Validasi ada di Form Request (server), uang/status lewat service.
 - [ ] Teks UI berbahasa Indonesia; label "Estimasi" muncul di semua angka estimasi.
 - [ ] Ada perintah terminal, cara tes, dan pesan commit.
 - [ ] Jika butuh perubahan di file orang lain, sudah ditulis sebagai usulan koordinasi, bukan diubah langsung.
+
+## 14. Addendum disetujui: pembayaran online order direct
+
+Keputusan pengguna pada 30 November 2026 menyetujui perubahan alur setelah checkout untuk order `WEB-*`. Addendum ini mengesampingkan larangan QRIS publik dan bukti pembayaran pada bagian 1, 7, 8, dan 9.3/9.5 jika bertentangan. Custom request `REQ-*` tetap mengikuti alur lama tanpa pembayaran website.
+
+- Ringkasan checkout tetap tidak menampilkan QRIS. Setelah order direct tersimpan, ORD menambahkan kode ke sesi `ordering.order_codes` dan mengarahkan pelanggan ke `orders.payment` (`GET /pesanan/bayar/{code}`). Halaman ini hanya dapat dibuka dalam sesi yang membuat order.
+- Halaman pembayaran menampilkan item dan estimasi dari database (`estimated_total`, fallback `total`), QRIS aktif dari FIN, serta catatan bahwa admin akan menghubungi pelanggan jika harga final berbeda. Jika konfigurasi QRIS aktif beserta gambarnya belum tersedia, pelanggan tetap dapat memilih bayar nanti/saat pickup.
+- Upload bukti memakai `POST /pesanan/bayar/{code}/bukti`, CSRF, throttle, Form Request, verifikasi MIME berdasarkan isi file, batas JPG/PNG/PDF maksimum 10 MB, nama acak, dan disk privat `local`. Sesi pemilik order diwajibkan.
+- FIN memiliki `PaymentProof`, migration, `PaymentProofService`, dan `PaymentInstructionService`. ORD tidak membaca `PaymentMethodConfiguration` secara langsung; ORD meminta QRIS aktif melalui service FIN.
+- Status bukti diturunkan dari `reviewed_at`, `payment_id`, dan `rejection_reason`; jangan menambah enum status. Pembayaran tetap `unpaid` sampai admin memverifikasi.
+- Admin/Owner mengunduh bukti lewat route admin terlindungi. Verifikasi memanggil `PaymentService::record()` dengan metode QRIS, lalu mencatat `payment_proof.verified` atau `payment_proof.rejected` lewat `AuditLogger`. Bukti ditolak memerlukan alasan; pelanggan boleh mengirim ulang.
+- Jika pembayaran yang sudah tercatat melebihi total final yang disepakati kemudian, ikuti aturan FIN yang ada: refund selisih sebelum total diturunkan. Tidak ada payment gateway atau perubahan pada alur custom order.
+
+File lintas domain yang disepakati untuk addendum: bagian `// PRD-03 ORD` di `routes/public.php`, bagian order FIN di `routes/admin.php`, model dan migration bersama/FIN, service FIN, controller/request/view ORD dan FIN, serta tes di `tests/Feature/Ordering/`. Pull Request diarahkan ke `develop`.
