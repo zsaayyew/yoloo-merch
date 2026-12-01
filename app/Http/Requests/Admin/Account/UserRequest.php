@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin\Account;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UserRequest extends FormRequest
 {
@@ -12,7 +12,10 @@ class UserRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        $target = $this->route('user');
+        if ($target && ($this->user()?->cannot('update', $target) ?? true)) return false;
+
+        return $this->user()?->isOwner() ?? false;
     }
 
     /**
@@ -22,8 +25,14 @@ class UserRequest extends FormRequest
      */
     public function rules(): array
     {
+        $user = $this->route('user');
+        $isUpdate = $user !== null;
+
         return [
-            //
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
+            'password' => [$isUpdate ? 'nullable' : 'required', 'string', 'min:12', 'max:255'],
+            'is_active' => [$isUpdate ? 'required' : 'sometimes', 'boolean'],
         ];
     }
 }

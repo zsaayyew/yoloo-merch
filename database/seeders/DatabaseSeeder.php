@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             OwnerUserSeeder::class,
             AdminUserSeeder::class,
+            GalleryCategorySeeder::class,
+            SiteSettingSeeder::class,
         ]);
     }
 }

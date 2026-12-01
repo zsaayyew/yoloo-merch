@@ -17,7 +17,7 @@
     <dl class="mt-5 grid gap-3 border-t border-gray-100 pt-4 text-sm sm:grid-cols-2">
         <div>
             <dt class="text-gray-500">Nama</dt>
-            <dd class="font-medium text-gray-900">{{ $order->customer->name }}</dd>
+            <dd class="font-medium text-gray-900">{{ $order->customer_name_snapshot ?? $order->customer->name }}</dd>
         </div>
         <div>
             <dt class="text-gray-500">WhatsApp</dt>

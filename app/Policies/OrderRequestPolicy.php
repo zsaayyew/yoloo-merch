@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\OrderRequest;
+use App\Models\Role;
 use App\Models\User;
 
 /**
@@ -14,16 +15,16 @@ class OrderRequestPolicy
 {
     public function view(User $user, OrderRequest $request): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function update(User $user, OrderRequest $request): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function convert(User $user, OrderRequest $request): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 }

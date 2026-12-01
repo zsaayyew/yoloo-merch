@@ -13,17 +13,17 @@ class PaymentMethodConfigurationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasRole(\App\Models\Role::ADMIN, \App\Models\Role::OWNER);
     }
 
     public function view(User $user, PaymentMethodConfiguration $configuration): bool
     {
-        return true;
+        return $user->hasRole(\App\Models\Role::ADMIN, \App\Models\Role::OWNER);
     }
 
     public function create(User $user): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     public function update(User $user, PaymentMethodConfiguration $configuration): bool

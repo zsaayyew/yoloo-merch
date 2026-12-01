@@ -67,3 +67,19 @@ Route::get('/pesanan/bayar/{code}', [PaymentPageController::class, 'show'])->nam
 Route::post('/pesanan/bayar/{code}/bukti', [PaymentPageController::class, 'store'])
     ->middleware('throttle:5,10')->name('orders.payment.proofs.store');
 Route::get('/pesanan/berhasil/{code}', [CheckoutController::class, 'success'])->name('orders.success');
+
+// PRD-03 ORD
+Route::post('/lampiran', [\App\Http\Controllers\PublicSite\Ordering\AttachmentController::class, 'store'])->middleware('throttle:30,1')->name('attachments.store');
+Route::delete('/lampiran/{attachment}', [\App\Http\Controllers\PublicSite\Ordering\AttachmentController::class, 'destroy'])->name('attachments.destroy');
+Route::get('/custom-order', [\App\Http\Controllers\PublicSite\Ordering\CustomOrderController::class, 'create'])->name('custom-orders.create');
+Route::post('/custom-order', [\App\Http\Controllers\PublicSite\Ordering\CustomOrderController::class, 'store'])->middleware('throttle:5,10')->name('custom-orders.store');
+Route::get('/custom-order/berhasil/{code}', [\App\Http\Controllers\PublicSite\Ordering\CustomOrderController::class, 'success'])->name('custom-orders.success');
+Route::get('/keranjang', [\App\Http\Controllers\PublicSite\Ordering\CartController::class, 'index'])->name('cart.index');
+Route::post('/keranjang', [\App\Http\Controllers\PublicSite\Ordering\CartController::class, 'store'])->name('cart.store');
+Route::patch('/keranjang/{cartItem}', [\App\Http\Controllers\PublicSite\Ordering\CartController::class, 'update'])->name('cart.update');
+Route::delete('/keranjang/{cartItem}', [\App\Http\Controllers\PublicSite\Ordering\CartController::class, 'destroy'])->name('cart.destroy');
+Route::get('/checkout', [\App\Http\Controllers\PublicSite\Ordering\CheckoutController::class, 'customer'])->name('checkout.customer');
+Route::post('/checkout', [\App\Http\Controllers\PublicSite\Ordering\CheckoutController::class, 'storeCustomer'])->name('checkout.customer.store');
+Route::get('/checkout/ringkasan', [\App\Http\Controllers\PublicSite\Ordering\CheckoutController::class, 'summary'])->name('checkout.summary');
+Route::post('/checkout/kirim', [\App\Http\Controllers\PublicSite\Ordering\CheckoutController::class, 'submit'])->middleware('throttle:5,10')->name('checkout.submit');
+Route::get('/pesanan/berhasil/{code}', [\App\Http\Controllers\PublicSite\Ordering\CheckoutController::class, 'success'])->name('orders.success');

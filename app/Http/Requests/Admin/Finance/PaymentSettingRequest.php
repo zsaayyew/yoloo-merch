@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PaymentSettingRequest extends FormRequest
@@ -12,7 +11,7 @@ class PaymentSettingRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->isOwner() ?? false;
     }
 
     /**
@@ -23,7 +22,11 @@ class PaymentSettingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'qris_identifier' => ['nullable', 'string', 'max:180'],
+            'instruction_text' => ['required', 'string', 'max:3000'],
+            'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_image' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 }

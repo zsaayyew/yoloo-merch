@@ -93,6 +93,7 @@ class CustomRequestSubmissionService
     {
         $attributes = [
             'customer_id' => $customer->id,
+            'customer_name_snapshot' => trim((string) $data['name']),
             'channel' => OrderChannel::Website,
             'status' => RequestStatus::New,
             'product_id' => $product?->id,

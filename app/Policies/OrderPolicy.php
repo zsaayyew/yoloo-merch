@@ -3,49 +3,35 @@
 namespace App\Policies;
 
 use App\Models\Order;
+use App\Models\Role;
 use App\Models\User;
 
 /**
  * PRD-05 FIN - Order & request.
- * Owner dan Admin (sudah lolos middleware auth + active) boleh melihat dan mengelola transaksi.
- * Pembatalan transaksi hanya Owner (FIN-FR-016). Tidak ada hapus permanen (FIN-BR-009).
+ * Owner dan Admin yang lolos middleware auth + active dapat mengelola order.
+ * Penghapusan permanen transaksi dinonaktifkan agar histori keuangan tetap utuh.
  */
 class OrderPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function view(User $user, Order $order): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function create(User $user): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     /** Ubah status pengerjaan (kecuali pembatalan). */
     public function update(User $user, Order $order): bool
     {
-        return true;
-    }
-
-    /** Pembatalan transaksi: Owner saja. */
-    public function cancel(User $user, Order $order): bool
-    {
-        return $user->isOwner();
-    }
-
-    /**
-     * Review, penawaran, dan konversi custom request. Request tidak punya model policy sendiri,
-     * jadi dicek lewat kemampuan tanpa model: Gate::authorize('manageRequests', Order::class).
-     */
-    public function manageRequests(User $user): bool
-    {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function delete(User $user, Order $order): bool

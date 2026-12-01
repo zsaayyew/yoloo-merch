@@ -3,107 +3,81 @@
 namespace App\Http\Controllers\Admin\Content;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Content\GalleryCategoryRequest;
 use App\Models\GalleryCategory;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class GalleryCategoryController extends Controller
 {
-    /**
-     * Display a listing of the gallery categories (ADM-FR-007).
-     */
     public function index(): View
     {
         return view('admin.content.gallery-categories.index', [
-            'categories' => GalleryCategory::query()->withCount('items')->ordered()->get(),
+            'categories' => GalleryCategory::query()
+                ->withCount('items')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->paginate(20),
         ]);
     }
 
-    /**
-     * Show the form for creating a new gallery category.
-     */
     public function create(): View
     {
-        return view('admin.content.gallery-categories.form', [
-            'category' => new GalleryCategory(['is_active' => true]),
-        ]);
+        return view('admin.content.gallery-categories.form', ['category' => new GalleryCategory]);
     }
 
-    /**
-     * Store a newly created gallery category.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(GalleryCategoryRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = GalleryCategory::uniqueSlug($data['name']);
+        $data = $request->validated();
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? '', $data['name']);
+        $data['is_active'] = $request->boolean('is_active');
+        GalleryCategory::create($data);
 
-        GalleryCategory::query()->create($data);
-
-        return redirect()
-            ->route('admin.content.gallery-categories.index')
-            ->with('status', 'Kategori galeri berhasil ditambahkan.');
+        return redirect()->route('admin.content.gallery-categories.index')->with('success', 'Kategori galeri berhasil ditambahkan.');
     }
 
-    /**
-     * Show the form for editing the given gallery category.
-     */
-    public function edit(GalleryCategory $galleryCategory): View
+    public function edit(GalleryCategory $gallery_category): View
     {
-        return view('admin.content.gallery-categories.form', [
-            'category' => $galleryCategory,
-        ]);
+        return view('admin.content.gallery-categories.form', ['category' => $gallery_category]);
     }
 
-    /**
-     * Update the given gallery category.
-     */
-    public function update(Request $request, GalleryCategory $galleryCategory): RedirectResponse
+    public function update(GalleryCategoryRequest $request, GalleryCategory $gallery_category): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = GalleryCategory::uniqueSlug($data['name'], $galleryCategory->id);
+        $data = $request->validated();
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? '', $data['name'], $gallery_category);
+        $data['is_active'] = $request->boolean('is_active');
 
-        $galleryCategory->update($data);
-
-        return redirect()
-            ->route('admin.content.gallery-categories.index')
-            ->with('status', 'Kategori galeri berhasil diperbarui.');
-    }
-
-    /**
-     * Remove the given gallery category.
-     */
-    public function destroy(GalleryCategory $galleryCategory): RedirectResponse
-    {
-        if ($galleryCategory->items()->exists()) {
-            return back()->withErrors([
-                'category' => 'Kategori masih memiliki item galeri. Pindahkan atau hapus itemnya lebih dulu.',
-            ]);
+        if (! $data['is_active'] && $gallery_category->items()->where('status', 'published')->exists()) {
+            return back()->withErrors(['is_active' => 'Pindahkan atau jadikan draft karya yang terbit sebelum menonaktifkan kategori ini.'])->withInput();
         }
 
-        $galleryCategory->delete();
+        $gallery_category->update($data);
 
-        return redirect()
-            ->route('admin.content.gallery-categories.index')
-            ->with('status', 'Kategori galeri berhasil dihapus.');
+        return redirect()->route('admin.content.gallery-categories.index')->with('success', 'Kategori galeri berhasil diperbarui.');
     }
 
-    /**
-     * Validate the gallery category payload.
-     *
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request): array
+    public function destroy(GalleryCategory $gallery_category): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
-        ]);
+        if ($gallery_category->items()->where('status', 'published')->exists()) {
+            return back()->withErrors(['category' => 'Pindahkan atau jadikan draft karya yang terbit sebelum mengarsipkan kategori ini.']);
+        }
 
-        $data['is_active'] = $request->boolean('is_active');
-        $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
+        $gallery_category->update(['is_active' => false]);
 
-        return $data;
+        return redirect()->route('admin.content.gallery-categories.index')->with('success', 'Kategori galeri dinonaktifkan. Data karya tetap tersimpan.');
+    }
+
+    private function uniqueSlug(string $slug, string $name, ?GalleryCategory $category = null): string
+    {
+        $base = Str::slug($slug !== '' ? $slug : $name) ?: 'kategori';
+        $candidate = $base;
+        $suffix = 2;
+
+        while (GalleryCategory::query()->where('slug', $candidate)->when($category, fn ($query) => $query->where('id', '!=', $category->getKey()))->exists()) {
+            $candidate = $base.'-'.$suffix++;
+        }
+
+        return $candidate;
     }
 }

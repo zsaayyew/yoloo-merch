@@ -5,34 +5,188 @@ namespace App\Http\Controllers\Admin\Sales;
 use App\Enums\AttachmentStatus;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Sales\ManualOrderRequest;
+use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OrderAttachment;
 use App\Models\OrderRequest;
 use App\Models\OrderStatusHistory;
-use App\Models\Payment;
-use App\Models\Refund;
+use App\Models\Product;
+use App\Services\Audit\AuditLogger;
 use App\Services\Finance\FinanceRuleException;
-use App\Services\Finance\OrderLedgerService;
+use App\Services\Finance\PaymentLedgerService;
+use App\Services\Ordering\OrderCodeGenerator;
 use App\Services\Sales\QuotationService;
 use App\Services\Sales\RequestConversionService;
 use App\Services\Sales\StatusTransitionService;
+use App\Services\Sales\TransactionCalculator;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * PRD-05 FIN - Daftar & detail order/request (FIN-FR-001, FIN-FR-002).
- * Halaman ini hanya membaca data. Perubahan status, penawaran, dan konversi
- * ditangani controller FIN lain (RequestStatusController, QuotationController, dst.).
+ * PRD-05 FIN - Daftar, detail, dan transaksi manual order/request.
+ * Perubahan status, penawaran, konversi, dan ledger pembayaran tetap ditangani
+ * service/controller FIN khusus agar histori dan aturan transaksi konsisten.
  */
 class OrderController extends Controller
 {
     private const PER_PAGE = 15;
+
+    public function create(): View
+    {
+        Gate::authorize('create', Order::class);
+
+        return view('admin.orders.form', [
+            'order' => new Order(['ordered_at' => now()]),
+            'customers' => Customer::where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::where('status', 'active')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(
+        ManualOrderRequest $request,
+        TransactionCalculator $calculator,
+        OrderCodeGenerator $codes,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        Gate::authorize('create', Order::class);
+        $data = $request->validated();
+
+        try {
+            $order = DB::transaction(function () use ($request, $data, $calculator, $codes, $audit): Order {
+                $customer = $this->resolveManualCustomer($data);
+                $totals = $calculator->calculate($data['items'], (int) $data['discount'], (int) $data['additional_fee']);
+                $dp = isset($data['agreed_dp_amount']) ? (int) $data['agreed_dp_amount'] : null;
+                if ($dp !== null && $dp > $totals['total']) throw new FinanceRuleException('Nominal DP tidak boleh melebihi total transaksi.');
+
+                do { $code = $codes->make('MAN'); } while (Order::where('code', $code)->exists());
+
+                $order = Order::create([
+                    'code' => $code, 'customer_id' => $customer->id,
+                    'customer_name_snapshot' => trim($data['customer_name_snapshot']), 'type' => OrderType::Manual,
+                    'channel' => $data['channel'], 'status' => OrderStatus::AwaitingPayment,
+                    'payment_status' => PaymentStatus::Unpaid, 'subtotal' => $totals['subtotal'],
+                    'discount' => $totals['discount'], 'additional_fee' => $totals['additional_fee'],
+                    'total' => $totals['total'], 'estimated_total' => null, 'agreed_dp_amount' => $dp,
+                    'payment_terms_note' => $data['payment_terms_note'] ?? null, 'fulfillment' => 'pickup',
+                    'notes' => $data['notes'] ?? null, 'internal_notes' => $data['internal_notes'] ?? null,
+                    'created_by_user_id' => $request->user()->id, 'ordered_at' => $data['ordered_at'],
+                ]);
+                $this->syncOrderItems($order, $data['items'], $totals['items']);
+                OrderStatusHistory::create([
+                    'order_id' => $order->id, 'previous_status' => null, 'new_status' => OrderStatus::AwaitingPayment,
+                    'changed_by_user_id' => $request->user()->id, 'changed_at' => now(), 'note' => 'Transaksi manual dibuat.',
+                ]);
+                $audit->log('order.manual_created', $order, null, [
+                    'total' => ['old' => null, 'new' => $totals['total']],
+                    'customer_id' => ['old' => null, 'new' => $customer->id],
+                    'channel' => ['old' => null, 'new' => $data['channel']],
+                ]);
+
+                return $order;
+            });
+        } catch (FinanceRuleException $exception) {
+            return back()->withInput()->with('error', $exception->getMessage());
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->with('error', 'Kode transaksi atau nomor pelanggan sudah digunakan. Periksa data lalu coba kembali.');
+        }
+
+        return redirect()->route('admin.orders.show', $order)->with('success', 'Transaksi manual '.$order->code.' berhasil dibuat.');
+    }
+
+    public function edit(Order $order): View
+    {
+        Gate::authorize('update', $order);
+        abort_if(in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Completed], true), 403, 'Order selesai atau dibatalkan tidak dapat diedit.');
+        $order->load(['customer', 'items']);
+        $existingProductIds = $order->items->pluck('product_id')->filter()->unique()->values();
+
+        return view('admin.orders.form', [
+            'order' => $order,
+            'customers' => Customer::where('is_active', true)->orWhereKey($order->customer_id)->orderBy('name')->get(),
+            'products' => Product::where('status', 'active')->orWhereIn('id', $existingProductIds)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(
+        ManualOrderRequest $request,
+        Order $order,
+        TransactionCalculator $calculator,
+        PaymentLedgerService $ledger,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        Gate::authorize('update', $order);
+        abort_if(in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Completed], true), 403, 'Order selesai atau dibatalkan tidak dapat diedit.');
+        $data = $request->validated();
+
+        try {
+            DB::transaction(function () use ($request, $order, $data, $calculator, $ledger, $audit): void {
+                $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if (in_array($locked->status, [OrderStatus::Cancelled, OrderStatus::Completed], true)) throw new FinanceRuleException('Order selesai atau dibatalkan tidak dapat diedit.');
+                $customer = $this->resolveManualCustomer($data, $locked->customer_id);
+                $totals = $calculator->calculate($data['items'], (int) $data['discount'], (int) $data['additional_fee']);
+                $currentLedger = $ledger->summarizeOrder($locked);
+                $calculator->assertTotalNotBelowNetPayment($totals['total'], $currentLedger['net_payment']);
+                $dp = isset($data['agreed_dp_amount']) ? (int) $data['agreed_dp_amount'] : null;
+                if ($dp !== null && $dp > $totals['total']) throw new FinanceRuleException('Nominal DP tidak boleh melebihi total transaksi.');
+
+                $before = ['total' => (int) $locked->total, 'customer_id' => $locked->customer_id, 'channel' => $locked->channel->value];
+                $beforeItems = $locked->items()->orderBy('id')->get()->map(fn (OrderItem $item) => [
+                    'id' => $item->id,
+                    'product_name' => $item->product_name_snapshot,
+                    'options' => $item->options_snapshot,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'subtotal' => $item->subtotal,
+                    'price_status' => $item->price_status,
+                ])->all();
+                $locked->update([
+                    'customer_id' => $customer->id,
+                    'customer_name_snapshot' => trim($data['customer_name_snapshot']),
+                    'channel' => $data['channel'], 'subtotal' => $totals['subtotal'],
+                    'discount' => $totals['discount'], 'additional_fee' => $totals['additional_fee'], 'total' => $totals['total'],
+                    'agreed_dp_amount' => $dp, 'payment_terms_note' => $data['payment_terms_note'] ?? null,
+                    'notes' => $data['notes'] ?? null, 'internal_notes' => $data['internal_notes'] ?? null,
+                    'updated_by_user_id' => $request->user()->id, 'ordered_at' => $data['ordered_at'],
+                ]);
+                $existingProductIds = $locked->items()->whereNotNull('product_id')->pluck('product_id')->all();
+                $this->syncOrderItems($locked, $data['items'], $totals['items'], $existingProductIds);
+                $afterItems = $locked->items()->orderBy('id')->get()->map(fn (OrderItem $item) => [
+                    'id' => $item->id,
+                    'product_name' => $item->product_name_snapshot,
+                    'options' => $item->options_snapshot,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'subtotal' => $item->subtotal,
+                    'price_status' => $item->price_status,
+                ])->all();
+                $ledger->syncOrderStatus($locked);
+                $audit->log($locked->type === OrderType::Manual ? 'order.manual_updated' : 'order.updated', $locked, null, [
+                    'total' => ['old' => $before['total'], 'new' => $totals['total']],
+                    'customer_id' => ['old' => $before['customer_id'], 'new' => $customer->id],
+                    'channel' => ['old' => $before['channel'], 'new' => $data['channel']],
+                    'items' => ['old' => $beforeItems, 'new' => $afterItems],
+                ]);
+            });
+        } catch (FinanceRuleException $exception) {
+            return back()->withInput()->with('error', $exception->getMessage());
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->with('error', 'Nomor WhatsApp sudah terdaftar pada pelanggan lain. Pilih pelanggan tersebut dari daftar.');
+        }
+
+        return redirect()->route('admin.orders.show', $order)->with('success', 'Order berhasil diperbarui. Invoice yang sudah terbit tetap memakai snapshot saat diterbitkan.');
+    }
 
     public function index(Request $request): View
     {
@@ -99,14 +253,94 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(
-        Order $order,
-        StatusTransitionService $transitions,
-        OrderLedgerService $ledgerService,
-    ): View {
+    public function updateInternalNotes(Request $request, Order $order, AuditLogger $audit): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+        $data = $request->validate(['internal_notes' => ['nullable', 'string', 'max:5000']]);
+        $before = $order->internal_notes;
+        $order->update(['internal_notes' => $data['internal_notes'] ?? null, 'updated_by_user_id' => $request->user()->id]);
+        if ($before !== $order->internal_notes) {
+            $audit->log('order.internal_notes_updated', $order, null, ['internal_notes' => ['old' => $before, 'new' => $order->internal_notes]]);
+        }
+
+        return back()->with('success', 'Catatan internal order diperbarui.');
+    }
+
+    private function resolveManualCustomer(array $data, ?int $currentCustomerId = null): Customer
+    {
+        if (filled($data['customer_id'] ?? null)) {
+            $customer = Customer::query()->whereKey($data['customer_id'])->lockForUpdate()->firstOrFail();
+            if (! $customer->is_active && $customer->getKey() !== $currentCustomerId) {
+                throw new FinanceRuleException('Pelanggan nonaktif tidak dapat dipilih untuk transaksi baru.');
+            }
+
+            return $customer;
+        }
+
+        $phone = PhoneNumber::normalize((string) $data['whatsapp_number']);
+        if (Customer::query()->where('whatsapp_number', $phone)->lockForUpdate()->exists()) {
+            throw new FinanceRuleException('Nomor WhatsApp sudah digunakan. Pilih pelanggan yang ada dari daftar.');
+        }
+
+        return Customer::create([
+            'name' => trim($data['customer_name_snapshot']), 'whatsapp_number' => $phone,
+            'email' => $data['email'] ?? null, 'is_active' => true,
+        ]);
+    }
+
+    private function syncOrderItems(Order $order, array $items, array $subtotals, array $existingProductIds = []): void
+    {
+        $keptItemIds = [];
+        foreach (array_values($items) as $index => $row) {
+            $existingItem = filled($row['order_item_id'] ?? null)
+                ? $order->items()->whereKey($row['order_item_id'])->first()
+                : null;
+            if (filled($row['order_item_id'] ?? null) && $existingItem === null) {
+                throw new FinanceRuleException('Item transaksi tidak lagi tersedia. Muat ulang halaman lalu coba kembali.');
+            }
+
+            $product = null;
+            if (filled($row['product_id'] ?? null)) {
+                $productQuery = Product::query()->whereKey($row['product_id']);
+                if (in_array((int) $row['product_id'], $existingProductIds, true)) {
+                    $product = $productQuery->firstOrFail();
+                } else {
+                    $product = $productQuery->where('status', 'active')->firstOrFail();
+                }
+            }
+
+            $sameProduct = $existingItem && (int) $existingItem->product_id === (int) ($product?->id ?? 0);
+            $attributes = [
+                'order_id' => $order->id, 'product_id' => $product?->id,
+                'product_name_snapshot' => $sameProduct
+                    ? $existingItem->product_name_snapshot
+                    : trim((string) ($product?->name ?? $row['name'])),
+                'options_snapshot' => $sameProduct ? ($existingItem->options_snapshot ?? []) : [],
+                'quantity' => (int) $row['quantity'],
+                'price_model' => $sameProduct ? $existingItem->price_model : ($product?->price_model ?? 'custom'),
+                'unit_price' => (int) $row['unit_price'],
+                'subtotal' => (int) $subtotals[$index], 'price_status' => OrderItem::PRICE_FINAL,
+                'description' => array_key_exists('description', $row) ? $row['description'] : $existingItem?->description,
+            ];
+
+            if ($existingItem) {
+                $existingItem->update($attributes);
+                $keptItemIds[] = $existingItem->getKey();
+            } else {
+                $created = OrderItem::create($attributes);
+                $keptItemIds[] = $created->getKey();
+            }
+        }
+
+        $order->items()->whereNotIn('id', $keptItemIds)->delete();
+    }
+
+    public function show(Order $order, PaymentLedgerService $ledger, StatusTransitionService $transitions): View
+    {
         Gate::authorize('view', $order);
 
         $order->load(['customer', 'items', 'sourceRequest', 'paymentProofs.payment', 'paymentProofs.reviewedBy']);
+        $order->load(['customer', 'items', 'sourceRequest', 'payments.refunds', 'refunds.payment', 'invoices.snapshot', 'invoices.revises', 'statusHistory.changedBy']);
 
         $itemIds = $order->items->pluck('id');
 
@@ -119,6 +353,9 @@ class OrderController extends Controller
             })
             ->orderBy('id')
             ->get();
+        $hasUnfinalizedItems = $order->items->contains(fn (OrderItem $item) => $item->price_status !== OrderItem::PRICE_FINAL);
+        $orderStatusOptions = collect($transitions->allowedOrderTransitions($order->status, $requestOwner = auth()->user()->isOwner()));
+        if ($hasUnfinalizedItems) $orderStatusOptions = $orderStatusOptions->reject(fn ($status) => $status !== OrderStatus::Cancelled);
 
         // Status pengerjaan, histori, pembayaran, dan refund (FIN-FR-008, 009, 010, 016, 019).
         $isOwner = auth()->user()?->isOwner() ?? false;
@@ -173,15 +410,12 @@ class OrderController extends Controller
                 ->get(),
             // Pilihan status manual; pembatalan punya tombol sendiri (Owner).
             'statusTargets' => collect($transitions->allowedOrderTransitions($order->status, $isOwner))
+            'ledger' => $ledger->summarizeOrder($order),
+            'hasUnfinalizedItems' => $hasUnfinalizedItems,
+            'orderStatusTargets' => $orderStatusOptions
                 ->reject(fn ($status) => $status === OrderStatus::Cancelled)
-                ->mapWithKeys(fn ($status) => [$status->value => $status->label()])
-                ->all(),
-            'canCancel' => $isOwner
-                && in_array(OrderStatus::Cancelled, $transitions->allowedOrderTransitions($order->status, true), true),
-            'canRecordPayment' => $ledger !== null
-                && $order->status !== OrderStatus::Cancelled
-                && (int) $order->total > 0
-                && $ledger['remaining'] > 0,
+                ->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all(),
+            'canCancelOrder' => $requestOwner && in_array(OrderStatus::Cancelled, $transitions->allowedOrderTransitions($order->status, true), true),
         ]);
     }
 
@@ -225,6 +459,7 @@ class OrderController extends Controller
 
         return function ($query) use ($like, $phoneLike) {
             $query->where('code', 'like', $like)
+                ->orWhere('customer_name_snapshot', 'like', $like)
                 ->orWhereHas('customer', function ($customer) use ($like, $phoneLike) {
                     $customer->where('name', 'like', $like);
 

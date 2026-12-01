@@ -1,6 +1,3 @@
-{{--
-    PAGE-FIN-002 - Section 'internal-notes' (Detail Order / Request)
-    Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
-    Catatan : Partial khusus halaman ini; di-include dari file halaman utama.
-    Status  : placeholder, belum diimplementasikan.
---}}
+@if($order)
+    <section class="rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-6"><div><h2 class="text-lg font-black text-[#17383B]">Catatan internal</h2><p class="mt-1 text-sm text-[#17383B]/65">Hanya terlihat oleh Admin dan Owner. Catatan pelanggan disimpan terpisah.</p></div><form method="POST" action="{{ route('admin.orders.notes.update',$order) }}" class="mt-4 space-y-3">@csrf @method('PATCH')<label class="block"><span class="sr-only">Catatan internal</span><textarea name="internal_notes" rows="4" maxlength="5000" placeholder="Informasi untuk tim internal" class="w-full rounded-2xl border border-[#17383B]/20 px-4 py-3">{{ old('internal_notes',$order->internal_notes) }}</textarea></label><div class="flex items-center justify-between gap-3"><p class="text-xs text-[#17383B]/55">Pembaruan dicatat di audit log.</p><button class="min-h-10 rounded-full border border-[#17383B]/20 px-4 text-sm font-bold text-[#17383B] hover:bg-[#DDF4F1]">Simpan catatan</button></div></form></section>
+@endif

@@ -136,6 +136,7 @@ class CheckoutController extends Controller
             'order' => $order,
             'latestPaymentProof' => $order->paymentProofs->sortByDesc('id')->first(),
             'whatsappUrl' => $this->submissionService->whatsappUrl($order->code, $order->customer->name),
+            'whatsappUrl' => $this->submissionService->whatsappUrl($order->code, $order->customer_name_snapshot ?? $order->customer->name),
         ]);
     }
 

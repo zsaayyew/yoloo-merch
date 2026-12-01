@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\ExpenseType;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -13,44 +13,16 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Expense extends Model
 {
-    use SoftDeletes;
-
     protected $fillable = [
-        'expense_category_id',
-        'type',
-        'expense_date',
-        'title',
-        'supplier',
-        'items',
-        'total_amount',
-        'notes',
-        'created_by_user_id',
-        'deletion_reason',
-        'deleted_by_user_id',
+        'expense_date', 'kind', 'expense_category_id', 'item_name', 'quantity', 'unit_price', 'total_amount',
+        'supplier', 'notes', 'receipt_path', 'created_by_user_id', 'archived_at',
     ];
 
     protected function casts(): array
     {
-        return [
-            'type' => ExpenseType::class,
-            'expense_date' => 'date',
-            'items' => 'array',
-            'total_amount' => 'integer',
-        ];
+        return ['expense_date' => 'date', 'quantity' => 'decimal:2', 'unit_price' => 'integer', 'total_amount' => 'integer', 'archived_at' => 'datetime'];
     }
 
-    public function category(): BelongsTo
-    {
-        return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
-    }
-
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by_user_id');
-    }
-
-    public function deletedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'deleted_by_user_id');
-    }
+    public function category(): BelongsTo { return $this->belongsTo(ExpenseCategory::class, 'expense_category_id'); }
+    public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by_user_id'); }
 }

@@ -35,7 +35,7 @@ class UserPolicy
      */
     public function update(User $user, User $model): bool
     {
-        return $user->isOwner();
+        return $user->isOwner() && $model->role?->name === \App\Models\Role::ADMIN;
     }
 
     /**
@@ -43,7 +43,7 @@ class UserPolicy
      */
     public function delete(User $user, User $model): bool
     {
-        return $user->isOwner() && $user->id !== $model->id && ! $model->isOwner();
+        return $user->isOwner() && $model->role?->name === \App\Models\Role::ADMIN;
     }
 
     /**

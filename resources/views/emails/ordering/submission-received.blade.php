@@ -20,7 +20,7 @@
                     {{ $isCustomRequest ? 'Permintaan custom order diterima' : 'Pesanan diterima' }}
                 </h1>
 
-                <p style="margin:0 0 16px;font-size:15px;">Halo {{ $submission->customer->name }},</p>
+                <p style="margin:0 0 16px;font-size:15px;">Halo {{ $submission->customer_name_snapshot ?? $submission->customer->name }},</p>
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">
                     @if ($isCustomRequest)
                         Terima kasih, permintaanmu sudah kami terima. Admin akan meninjau kebutuhanmu lalu

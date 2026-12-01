@@ -52,6 +52,7 @@ class CatalogData
     public function groups(Product $product): Collection
     {
         return OptionGroup::query()->where('product_id', $product->getKey())
+            ->whereHas('values', fn (Builder $query) => $query->where('is_active', true))
             ->orderBy('sort_order')->orderBy('id')->get();
     }
 

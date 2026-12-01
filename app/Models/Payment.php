@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\PaymentRecordStatus;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 /**
@@ -15,62 +14,23 @@ use LogicException;
  */
 class Payment extends Model
 {
-    public const METHOD_QRIS = 'qris';
-
     protected $fillable = [
-        'order_id',
-        'payment_date',
-        'amount',
-        'method',
-        'reference',
-        'note',
-        'status',
-        'recorded_by_user_id',
-        'void_reason',
-        'voided_by_user_id',
-        'voided_at',
-        'submission_key',
+        'order_id', 'paid_at', 'amount', 'method_code', 'reference', 'notes', 'status',
+        'void_reason', 'voided_by_user_id', 'voided_at', 'recorded_by_user_id',
     ];
 
     protected function casts(): array
     {
-        return [
-            'payment_date' => 'date',
-            'amount' => 'integer',
-            'status' => PaymentRecordStatus::class,
-            'voided_at' => 'datetime',
-        ];
+        return ['paid_at' => 'datetime', 'voided_at' => 'datetime', 'amount' => 'integer'];
     }
 
     protected static function booted(): void
     {
-        static::deleting(function (): never {
-            throw new LogicException('Catatan pembayaran tidak boleh dihapus. Gunakan Void oleh Owner.');
-        });
+        static::deleting(fn () => throw new LogicException('Catatan pembayaran tidak boleh dihapus. Gunakan Void oleh Owner.'));
     }
 
-    public function order(): BelongsTo
-    {
-        return $this->belongsTo(Order::class);
-    }
-
-    public function recordedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'recorded_by_user_id');
-    }
-
-    public function voidedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'voided_by_user_id');
-    }
-
-    public function refunds(): HasMany
-    {
-        return $this->hasMany(Refund::class);
-    }
-
-    public function isValid(): bool
-    {
-        return $this->status === PaymentRecordStatus::Valid;
-    }
+    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
+    public function refunds(): HasMany { return $this->hasMany(Refund::class); }
+    public function recordedBy(): BelongsTo { return $this->belongsTo(User::class, 'recorded_by_user_id'); }
+    public function voidedBy(): BelongsTo { return $this->belongsTo(User::class, 'voided_by_user_id'); }
 }

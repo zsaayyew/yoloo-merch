@@ -4,8 +4,7 @@
     Catatan : Satu view untuk dua route: admin.orders.show ($order terisi) dan
               admin.requests.show ($orderRequest terisi). payments + refunds = PAGE-FIN-005.
               Modal aksi ada di admin/orders/modals.
-    Status  : bagian info pelanggan, item, lampiran, status (+ubah status request), penawaran, konversi, dan total sudah diimplementasikan;
-              bagian riwayat status, pembayaran, refund, invoice, catatan internal masih placeholder.
+    Status  : halaman detail order/request terhubung ke status, pembayaran, refund, invoice, dan catatan internal.
 --}}
 @extends('layouts.admin')
 
@@ -22,6 +21,7 @@
         </div>
         <div class="flex items-center gap-2">
             @if ($order)
+                @if(!in_array($order->status, [\App\Enums\OrderStatus::Cancelled, \App\Enums\OrderStatus::Completed], true))<a href="{{ route('admin.orders.edit',$order) }}" class="rounded-full border border-[#17383B]/20 px-4 py-2 text-sm font-bold text-[#17383B]">Edit / tetapkan harga</a>@endif
                 @include('admin.orders.sections.status-pill', ['enum' => $order->status])
                 @include('admin.orders.sections.status-pill', ['enum' => $order->payment_status])
             @else

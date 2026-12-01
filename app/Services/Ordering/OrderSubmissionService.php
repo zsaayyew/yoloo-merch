@@ -119,7 +119,12 @@ class OrderSubmissionService
             }
 
             $customer = Customer::resolveFromContact($customerData);
-            $order = $this->createOrder($customer, $summary['estimated_total'], $customerData['notes'] ?? null);
+            $order = $this->createOrder(
+                $customer,
+                trim((string) $customerData['name']),
+                $summary['estimated_total'],
+                $customerData['notes'] ?? null,
+            );
 
             foreach ($summary['rows'] as $row) {
                 $item = $row['item'];
@@ -229,10 +234,11 @@ class OrderSubmissionService
         return $this->settings;
     }
 
-    private function createOrder(Customer $customer, int $estimatedTotal, ?string $notes): Order
+    private function createOrder(Customer $customer, string $customerNameSnapshot, int $estimatedTotal, ?string $notes): Order
     {
         $attributes = [
             'customer_id' => $customer->id,
+            'customer_name_snapshot' => $customerNameSnapshot,
             'type' => OrderType::Direct,
             'channel' => OrderChannel::Website,
             'status' => OrderStatus::AwaitingConfirmation,

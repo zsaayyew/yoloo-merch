@@ -32,7 +32,7 @@
         </div>
         <div>
             <dt class="text-gray-500">Nama</dt>
-            <dd class="font-medium text-gray-900">{{ $orderRequest->customer->name }}</dd>
+            <dd class="font-medium text-gray-900">{{ $orderRequest->customer_name_snapshot ?? $orderRequest->customer->name }}</dd>
         </div>
         <div>
             <dt class="text-gray-500">WhatsApp</dt>

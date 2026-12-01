@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ExpenseCategoryRequest extends FormRequest
 {
@@ -12,7 +12,7 @@ class ExpenseCategoryRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->hasRole('admin', 'owner') ?? false;
     }
 
     /**
@@ -22,8 +22,12 @@ class ExpenseCategoryRequest extends FormRequest
      */
     public function rules(): array
     {
+        $category = $this->route('expense_category');
+
         return [
-            //
+            'name' => ['required', 'string', 'max:100', Rule::unique('expense_categories', 'name')->ignore($category?->id)],
+            'kind' => ['required', Rule::in(['material', 'operational'])],
+            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -2,7 +2,7 @@
     LAYOUT - Admin Dashboard (Owner dan Admin, wajib login)
     Domain  : SHARED - kerangka milik koordinator; sidebar/topbar milik PRD-04 ADM
     Catatan : semua halaman dashboard memakai @extends('layouts.admin').
-    Status  : kerangka awal, belum ada desain.
+    Status  : sidebar, header, dan jarak konten mengikuti satu kerangka bersama.
 --}}
 <!DOCTYPE html>
 <html lang="id">
@@ -18,11 +18,11 @@
 <body>
     @include('partials.admin.sidebar')
 
-    <div>
+    <div class="min-h-screen min-w-0 lg:pl-64">
         @include('partials.admin.topbar')
         @include('partials.admin.flash-messages')
 
-        <main>
+        <main class="admin-main min-w-0 w-full px-4 py-6 sm:px-6 lg:px-8">
             @yield('content')
         </main>
     </div>

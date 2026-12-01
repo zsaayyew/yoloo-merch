@@ -14,32 +14,17 @@ class StorePaymentRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->hasRole('admin', 'owner') ?? false;
     }
 
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'integer', 'min:1'],
-            'payment_date' => ['required', 'date_format:Y-m-d'],
-            'reference' => ['nullable', 'string', 'max:100'],
-            'note' => ['nullable', 'string', 'max:500'],
-            'submission_key' => ['nullable', 'string', 'max:64'],
-        ];
-    }
-
-    /** @return array<string, string> */
-    public function messages(): array
-    {
-        return [
-            'amount.required' => 'Nominal pembayaran wajib diisi.',
-            'amount.integer' => 'Nominal pembayaran harus berupa angka Rupiah bulat.',
-            'amount.min' => 'Nominal pembayaran harus lebih dari nol.',
-            'payment_date.required' => 'Tanggal bayar wajib diisi.',
-            'payment_date.date_format' => 'Tanggal bayar tidak valid.',
-            'reference.max' => 'Referensi transaksi maksimal 100 karakter.',
-            'note.max' => 'Keterangan maksimal 500 karakter.',
+            'paid_at' => ['required', 'date'],
+            'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
+            'reference' => ['nullable', 'string', 'max:150'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

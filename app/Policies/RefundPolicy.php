@@ -13,12 +13,12 @@ class RefundPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->isOwner();
     }
 
     public function view(User $user, Refund $refund): bool
     {
-        return true;
+        return $user->isOwner();
     }
 
     public function create(User $user): bool

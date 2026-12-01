@@ -3,228 +3,165 @@
 namespace App\Http\Controllers\Admin\Catalog;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Catalog\ProductRequest;
 use App\Models\Category;
+use App\Models\OptionGroup;
+use App\Models\OptionValue;
 use App\Models\Product;
-use App\Models\ProductImage;
-use App\Services\Catalog\CatalogData;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
 
 class ProductController extends Controller
 {
-    /**
-     * Display a listing of the products (ADM-FR-004).
-     */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $search = trim((string) $request->query('q', ''));
-        $categoryId = $request->integer('category');
-        $status = (string) $request->query('status', '');
-
-        $products = Product::query()
-            ->with('category')
-            ->withCount(['images', 'optionGroups'])
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%");
-                });
-            })
-            ->when($categoryId > 0, fn ($query) => $query->where('category_id', $categoryId))
-            ->when(array_key_exists($status, Product::STATUSES), fn ($query) => $query->where('status', $status))
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString();
-
-        return view('admin.products.index', [
-            'products' => $products,
-            'categories' => Category::query()->ordered()->get(),
-            'search' => $search,
-            'categoryId' => $categoryId,
-            'status' => $status,
-        ]);
+        return view('admin.products.index', ['products' => Product::with('category')->withCount('images')->orderByRaw("CASE WHEN status = 'active' THEN 0 WHEN status = 'draft' THEN 1 ELSE 2 END")->orderBy('name')->paginate(20)]);
     }
 
-    /**
-     * Show the form for creating a new product.
-     */
     public function create(): View
     {
-        return view('admin.products.form', [
-            'product' => new Product([
-                'price_model' => 'quotation',
-                'status' => Product::STATUS_DRAFT,
-                'allows_direct_purchase' => true,
-            ]),
-            'categories' => Category::query()->ordered()->get(),
-            'priceModels' => CatalogData::PRICE_MODELS,
-            'statuses' => Product::STATUSES,
-            'specifications' => [],
-            'images' => new Collection,
-        ]);
+        return view('admin.products.form', ['product' => new Product, 'categories' => Category::where('is_active', true)->orderBy('name')->get(), 'optionGroups' => collect()]);
     }
 
-    /**
-     * Store a newly created product.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(ProductRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = Product::uniqueSlug($data['name']);
+        $data = $request->validated();
+        $storedPaths = [];
+        try {
+            $product = DB::transaction(function () use ($request, $data, &$storedPaths) {
+                $product = Product::create($this->productData($data));
+                $this->syncOptions($product, $data['option_groups'] ?? []);
+                $storedPaths = $this->storeImages($request, $product);
 
-        $product = Product::query()->create($data);
+                return $product;
+            });
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
+        }
 
-        $this->storeImages($product, $request);
-
-        return redirect()
-            ->route('admin.products.edit', $product)
-            ->with('status', 'Produk berhasil ditambahkan. Lengkapi gambar dan opsinya di halaman ini.');
+        return redirect()->route('admin.products.edit', $product)->with('success', 'Produk berhasil disimpan.');
     }
 
-    /**
-     * Show the form for editing the given product.
-     */
     public function edit(Product $product): View
     {
         $product->load(['images', 'optionGroups.values']);
-
         return view('admin.products.form', [
             'product' => $product,
-            'categories' => Category::query()->ordered()->get(),
-            'priceModels' => CatalogData::PRICE_MODELS,
-            'statuses' => Product::STATUSES,
-            'specifications' => (array) ($product->specifications ?? []),
-            'images' => $product->images,
+            'categories' => Category::where('is_active', true)->orWhereKey($product->category_id)->orderBy('name')->get(),
+            'optionGroups' => $product->optionGroups,
         ]);
     }
 
-    /**
-     * Update the given product.
-     */
-    public function update(Request $request, Product $product): RedirectResponse
+    public function update(ProductRequest $request, Product $product): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = Product::uniqueSlug($data['name'], $product->id);
+        $data = $request->validated();
+        $addedImagePaths = [];
+        try {
+            $removedImagePaths = DB::transaction(function () use ($request, $data, $product, &$addedImagePaths) {
+                $product->update($this->productData($data, $product));
+                if (array_key_exists('option_groups', $data)) $this->syncOptions($product, $data['option_groups']);
+                $removedPaths = [];
+                foreach ($request->input('remove_images', []) as $id) {
+                    $image = $product->images()->find($id);
+                    if ($image) {
+                        $removedPaths[] = $image->path;
+                        $image->delete();
+                    }
+                }
+                $addedImagePaths = $this->storeImages($request, $product);
+                $primaryId = $request->filled('primary_existing_image') ? $request->integer('primary_existing_image') : null;
+                if ($primaryId && $product->images()->whereKey($primaryId)->exists()) {
+                    $product->images()->update(['is_primary' => false]);
+                    $product->images()->whereKey($primaryId)->update(['is_primary' => true]);
+                }
 
-        $product->update($data);
+                if (! $product->images()->where('is_primary', true)->exists()) {
+                    $firstImage = $product->images()->orderBy('sort_order')->orderBy('id')->first();
+                    $firstImage?->update(['is_primary' => true]);
+                }
 
-        $this->storeImages($product, $request);
-
-        return redirect()
-            ->route('admin.products.edit', $product)
-            ->with('status', 'Produk berhasil diperbarui.');
-    }
-
-    /**
-     * Archive the given product so it disappears from the public catalog.
-     */
-    public function archive(Product $product): RedirectResponse
-    {
-        $product->update(['status' => Product::STATUS_ARCHIVED]);
-
-        return redirect()
-            ->route('admin.products.index')
-            ->with('status', 'Produk "'.$product->name.'" diarsipkan.');
-    }
-
-    /**
-     * Mark the given image as the primary photo.
-     */
-    public function primaryImage(Product $product, ProductImage $image): RedirectResponse
-    {
-        abort_unless($image->product_id === $product->id, 404);
-
-        $product->images()->update(['is_primary' => false]);
-        $image->update(['is_primary' => true]);
-
-        return redirect()
-            ->route('admin.products.edit', $product)
-            ->with('status', 'Foto utama diperbarui.');
-    }
-
-    /**
-     * Remove the given product image.
-     */
-    public function destroyImage(Product $product, ProductImage $image): RedirectResponse
-    {
-        abort_unless($image->product_id === $product->id, 404);
-
-        $wasPrimary = $image->is_primary;
-
-        Storage::disk('public')->delete($image->path);
-        $image->delete();
-
-        if ($wasPrimary) {
-            $product->images()->first()?->update(['is_primary' => true]);
+                return $removedPaths;
+            });
+        } catch (Throwable $exception) {
+            foreach ($addedImagePaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
         }
+        foreach ($removedImagePaths as $path) Storage::disk('public')->delete($path);
 
-        return redirect()
-            ->route('admin.products.edit', $product)
-            ->with('status', 'Foto produk dihapus.');
+        return back()->with('success', 'Produk berhasil diperbarui.');
     }
 
-    /**
-     * Store the uploaded product images.
-     */
-    private function storeImages(Product $product, Request $request): void
+    public function destroy(Product $product): RedirectResponse
+    {
+        $product->update(['status' => 'archived']);
+        return redirect()->route('admin.products.index')->with('success', 'Produk diarsipkan dan tetap tersimpan untuk histori transaksi.');
+    }
+
+    private function productData(array $data, ?Product $product = null): array
+    {
+        $slug = $data['slug'] ?? '';
+        $slug = $slug !== '' ? Str::slug($slug) : Str::slug($data['name']);
+        $base = $slug;
+        $suffix = 2;
+        while (Product::where('slug', $slug)->when($product, fn ($q) => $q->where('id', '!=', $product->id))->exists()) $slug = $base.'-'.$suffix++;
+        $specifications = collect($data['specifications'] ?? [])->filter(fn ($value) => filled($value))->all();
+        return [
+            'category_id' => $data['category_id'], 'name' => $data['name'], 'slug' => $slug,
+            'description' => $data['description'] ?? null, 'specifications' => $specifications ?: null,
+            'price_model' => $data['price_model'], 'status' => $data['status'],
+            'allows_direct_purchase' => $data['price_model'] === 'quotation' ? false : (bool) ($data['allows_direct_purchase'] ?? false),
+        ];
+    }
+
+    private function syncOptions(Product $product, array $groups): void
+    {
+        $keepGroupIds = [];
+        foreach ($groups as $index => $data) {
+            $name = trim($data['name'] ?? '');
+            if ($name === '') continue;
+            $group = OptionGroup::firstOrNew(['product_id' => $product->id, 'name' => $name]);
+            $group->is_required = (bool) ($data['required'] ?? false);
+            $group->sort_order = $index;
+            $group->save();
+            $keepGroupIds[] = $group->id;
+            $labels = collect(preg_split('/\r?\n|\|/', $data['values'] ?? ''))->map(fn ($v) => trim($v))->filter()->unique()->values();
+            foreach ($labels as $valueIndex => $label) {
+                OptionValue::updateOrCreate(['option_group_id' => $group->id, 'label' => $label], ['is_active' => true, 'sort_order' => $valueIndex]);
+            }
+            $group->values()->whereNotIn('label', $labels->all())->update(['is_active' => false]);
+        }
+        $staleGroups = $product->optionGroups();
+        if ($keepGroupIds !== []) $staleGroups->whereNotIn('id', $keepGroupIds);
+        $staleGroups->get()->each(fn ($group) => $group->values()->update(['is_active' => false]));
+    }
+
+    private function storeImages(ProductRequest $request, Product $product): array
     {
         $files = $request->file('images', []);
-
-        if ($files === []) {
-            return;
-        }
-
-        $hasPrimary = $product->images()->where('is_primary', true)->exists();
-        $lastSort = (int) $product->images()->max('sort_order');
-
-        foreach ($files as $file) {
-            if (! $file->isValid()) {
-                continue;
+        $storedPaths = [];
+        try {
+            foreach ($files as $index => $file) {
+                $path = $file->store('products', 'public');
+                if (! $path) throw new RuntimeException('Foto produk gagal disimpan.');
+                $storedPaths[] = $path;
+                $product->images()->create([
+                    'path' => $path,
+                    'alt_text' => $request->input("image_alt.{$index}") ?: $product->name,
+                    'is_primary' => $product->images()->where('is_primary', true)->doesntExist(),
+                    'sort_order' => (int) $product->images()->max('sort_order') + 1,
+                ]);
             }
-
-            $product->images()->create([
-                'path' => $file->store('products', 'public'),
-                'alt_text' => $product->name,
-                'is_primary' => ! $hasPrimary,
-                'sort_order' => ++$lastSort,
-            ]);
-
-            $hasPrimary = true;
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
         }
-    }
 
-    /**
-     * Validate the product payload.
-     *
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request): array
-    {
-        $data = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'name' => ['required', 'string', 'max:160'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'price_model' => ['required', Rule::in(array_keys(CatalogData::PRICE_MODELS))],
-            'status' => ['required', Rule::in(array_keys(Product::STATUSES))],
-            'specifications' => ['nullable', 'array', 'max:20'],
-            'specifications.*.label' => ['nullable', 'string', 'max:60'],
-            'specifications.*.value' => ['nullable', 'string', 'max:120'],
-            'images' => ['nullable', 'array', 'max:6'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-        ]);
-
-        $data['allows_direct_purchase'] = $request->boolean('allows_direct_purchase');
-        $data['specifications'] = collect($data['specifications'] ?? [])
-            ->filter(fn ($row) => filled($row['label'] ?? null))
-            ->mapWithKeys(fn ($row) => [trim((string) $row['label']) => trim((string) ($row['value'] ?? ''))])
-            ->all() ?: null;
-
-        unset($data['images']);
-
-        return $data;
+        return $storedPaths;
     }
 }

@@ -1,93 +1,11 @@
-{{--
-    PAGE-ADM-004 - Konfigurasi Harga
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Catatan : Route /admin/pricing (ADM-FR-006). Website memakai baris aktif dengan
-              effective_date terbaru, lalu version tertinggi.
---}}
+{{-- PAGE-ADM-004: price configuration list. --}}
 @extends('layouts.admin')
-
 @section('title', 'Konfigurasi Harga')
-
 @section('content')
-    <div class="space-y-6 bg-[#f8f8f8] p-4 sm:p-6">
-        @include('admin.partials.flash')
-
-        <x-admin.page-header title="Konfigurasi Harga"
-            description="Setiap perubahan tarif disimpan sebagai versi baru agar transaksi lama tetap konsisten." />
-
-        @forelse ($products as $product)
-            <section class="space-y-3 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-black tracking-tight text-[#181818]">{{ $product->name }}</h2>
-                        <p class="text-xs text-[#181818]/50">
-                            {{ $product->category?->name ?? 'Tanpa kategori' }} &middot;
-                            {{ $priceModels[$product->price_model] ?? $product->price_model }}
-                        </p>
-                    </div>
-
-                    <a href="{{ route('admin.pricing.create', $product) }}"
-                       class="inline-flex min-h-10 items-center justify-center rounded-full bg-[#181818] px-4 py-2 text-sm font-bold text-white hover:bg-[#333]">
-                        Buat Versi Harga
-                    </a>
-                </div>
-
-                @if ($product->pricingConfigurations->isEmpty())
-                    <p class="rounded-2xl border border-dashed border-[#181818]/20 px-4 py-6 text-center text-sm text-[#181818]/50">
-                        Belum ada konfigurasi harga untuk produk ini.
-                    </p>
-                @else
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-[#181818]/10 text-sm">
-                            <thead>
-                                <tr>
-                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Versi</th>
-                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Status</th>
-                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Berlaku</th>
-                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Harga Dasar</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-[#181818]/50">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-[#181818]/5">
-                                @foreach ($product->pricingConfigurations as $pricing)
-                                    <tr>
-                                        <td class="px-3 py-2 font-bold text-[#181818]">v{{ $pricing->version }}</td>
-                                        <td class="px-3 py-2">
-                                            <span @class([
-                                                'inline-flex rounded-full px-2.5 py-1 text-xs font-bold',
-                                                'bg-[#DDF3F0] text-[#124f53]' => $pricing->status === 'active',
-                                                'bg-[#181818]/10 text-[#181818]/60' => $pricing->status !== 'active',
-                                            ])>
-                                                {{ $pricing->status === 'active' ? 'Aktif' : 'Nonaktif' }}
-                                            </span>
-                                        </td>
-                                        <td class="px-3 py-2 text-[#181818]/70">{{ $pricing->effective_date?->translatedFormat('j M Y') }}</td>
-                                        <td class="px-3 py-2 text-[#181818]/70">Rp {{ number_format($pricing->base_price, 0, ',', '.') }}</td>
-                                        <td class="px-3 py-2">
-                                            <div class="flex flex-wrap items-center justify-end gap-3">
-                                                <a href="{{ route('admin.pricing.edit', $pricing) }}"
-                                                   class="text-xs font-bold text-[#181818] hover:underline">Ubah</a>
-
-                                                <form method="POST" action="{{ route('admin.pricing.toggle', $pricing) }}">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button type="submit" class="text-xs font-bold text-[#124f53] hover:underline">
-                                                        {{ $pricing->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </section>
-        @empty
-            <p class="rounded-3xl border border-dashed border-[#181818]/20 bg-white px-4 py-10 text-center text-sm text-[#181818]/50">
-                Belum ada produk. Tambahkan produk lebih dulu.
-            </p>
-        @endforelse
-    </div>
+<div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <header><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Katalog</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">Konfigurasi Harga</h1><p class="mt-2 max-w-3xl text-sm leading-6 text-[#17383B]/70">Tarif baru membuat versi konfigurasi. Order yang sudah dibuat tetap memakai snapshot lama.</p></header>
+    <div class="overflow-hidden rounded-3xl border border-[#17383B]/10 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[48rem] text-left text-sm"><thead class="bg-[#DDF4F1]"><tr><th class="px-5 py-4">Produk</th><th class="px-5 py-4">Model harga</th><th class="px-5 py-4">Tarif aktif</th><th class="px-5 py-4">Versi</th><th class="px-5 py-4">Aksi</th></tr></thead><tbody class="divide-y divide-[#17383B]/10">
+        @forelse ($products as $product) @php($current = $product->pricingConfigurations->first())<tr class="hover:bg-[#F8F8F8]"><td class="px-5 py-4 font-bold text-[#17383B]">{{ $product->name }}</td><td class="px-5 py-4">{{ \App\Services\Catalog\CatalogData::PRICE_MODELS[$product->price_model] ?? $product->price_model }}</td><td class="px-5 py-4">{{ $current ? 'Rp '.number_format($current->base_price, 0, ',', '.') : 'Belum diatur' }}</td><td class="px-5 py-4">{{ $current?->version ?? '—' }}</td><td class="px-5 py-4">@if ($product->price_model === 'quotation')<span class="text-xs text-[#17383B]/60">Tidak memakai tarif otomatis</span>@else<a class="font-bold text-[#124f53] underline underline-offset-4" href="{{ route('admin.pricing.edit', $product) }}">Atur tarif</a>@endif</td></tr>@empty<tr><td colspan="5" class="px-5 py-12 text-center text-[#17383B]/65">Belum ada produk.</td></tr>@endforelse
+        </tbody></table></div>@if ($products->hasPages())<div class="border-t border-[#17383B]/10 px-5 py-4">{{ $products->links() }}</div>@endif</div>
+</div>
 @endsection

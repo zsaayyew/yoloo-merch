@@ -37,8 +37,8 @@
                             <td class="whitespace-nowrap py-3 pr-4 text-right">{{ Money::format($item->unit_price) }}</td>
                             <td class="whitespace-nowrap py-3 text-right font-medium text-gray-900">
                                 {{ Money::format($item->subtotal) }}
-                                @if ($item->price_status === \App\Models\OrderItem::PRICE_ESTIMATE)
-                                    <div class="text-xs font-normal text-orange-600">Estimasi</div>
+                                @if ($item->price_status !== \App\Models\OrderItem::PRICE_FINAL)
+                                    <div class="text-xs font-normal text-orange-700">Estimasi · belum final</div>
                                 @endif
                             </td>
                         </tr>

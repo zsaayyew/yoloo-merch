@@ -1,78 +1,8 @@
-{{--
-    PAGE-ADM-006 - Manajemen Akun Admin
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Catatan : Route /admin/users. Owner saja (Admin -> 403). (ADM-FR-009)
---}}
 @extends('layouts.admin')
 
-@section('title', 'Manajemen Akun Admin')
+@section('title', 'Akun Admin')
 
 @section('content')
-    <div class="space-y-6 bg-[#f8f8f8] p-4 sm:p-6">
-        @include('admin.partials.flash')
-
-        <x-admin.page-header title="Manajemen Akun Admin"
-            description="Akun Admin dapat mengelola konten dan katalog, tetapi tidak dapat mengelola akun.">
-            <x-slot:actions>
-                <a href="{{ route('admin.users.create') }}"
-                   class="inline-flex min-h-10 items-center justify-center rounded-full bg-[#181818] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#333]">
-                    Tambah Akun
-                </a>
-            </x-slot:actions>
-        </x-admin.page-header>
-
-        <section class="overflow-hidden rounded-3xl border border-[#181818]/10 bg-white">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#181818]/10 text-sm">
-                    <thead class="bg-[#f8f8f8]">
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Nama</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Email</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Role</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Status</th>
-                            <th class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-[#181818]/50">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-[#181818]/5">
-                        @foreach ($users as $user)
-                            <tr>
-                                <td class="px-4 py-3 font-bold text-[#181818]">
-                                    {{ $user->name }}
-                                    @if ($user->id === auth()->id())
-                                        <span class="ml-1 text-xs font-bold text-[#14747b]">(Anda)</span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3 text-[#181818]/70">{{ $user->email }}</td>
-                                <td class="px-4 py-3 text-[#181818]/70">{{ $user->role?->label ?? 'Tanpa role' }}</td>
-                                <td class="px-4 py-3">
-                                    <span @class([
-                                        'inline-flex rounded-full px-2.5 py-1 text-xs font-bold',
-                                        'bg-[#DDF3F0] text-[#124f53]' => $user->is_active,
-                                        'bg-[#181818]/10 text-[#181818]/60' => ! $user->is_active,
-                                    ])>
-                                        {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex flex-wrap items-center justify-end gap-3">
-                                        <a href="{{ route('admin.users.edit', $user) }}"
-                                           class="text-sm font-bold text-[#181818] hover:underline">Ubah</a>
-
-                                        @if ($user->id !== auth()->id() && ! $user->isOwner())
-                                            <form method="POST" action="{{ route('admin.users.destroy', $user) }}"
-                                                  onsubmit="return confirm('Hapus akun {{ $user->name }}?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-sm font-bold text-[#b3261e] hover:underline">Hapus</button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    </div>
+    <header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Pengaturan Owner</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">Akun Admin</h1><p class="mt-2 text-sm text-[#17383B]/70">Owner dapat membuat, memperbarui, dan menonaktifkan akun Admin. Role tidak dapat dinaikkan melalui form ini.</p></div><a href="{{ route('admin.users.create') }}" class="inline-flex min-h-12 items-center rounded-full bg-[#17383B] px-5 font-bold text-white">Tambah akun Admin <span class="ml-2">+</span></a></header>
+    <div class="mt-6 overflow-hidden rounded-3xl border border-[#17383B]/10 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[650px] text-left text-sm"><thead class="bg-[#F2F8F7] text-xs uppercase tracking-wide text-[#17383B]/65"><tr><th class="px-5 py-4">Nama</th><th class="px-5 py-4">Email</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Aksi</th></tr></thead><tbody class="divide-y divide-[#17383B]/8">@forelse($users as $user)<tr><td class="px-5 py-4 font-bold text-[#17383B]">{{ $user->name }}</td><td class="px-5 py-4">{{ $user->email }}</td><td class="px-5 py-4"><span class="rounded-full px-3 py-1 text-xs font-bold {{ $user->is_active ? 'bg-[#DDF4F1] text-[#124f53]' : 'bg-gray-100 text-gray-600' }}">{{ $user->is_active ? 'Aktif' : 'Nonaktif' }}</span></td><td class="px-5 py-4"><div class="flex items-center gap-3"><a href="{{ route('admin.users.edit', $user) }}" class="font-bold text-[#124f53] underline">Edit</a>@if($user->is_active)<form method="POST" action="{{ route('admin.users.destroy', $user) }}" onsubmit="return confirm('Nonaktifkan akun ini?')">@csrf @method('PATCH')<button class="font-semibold text-red-700 underline">Nonaktifkan</button></form>@endif</div></td></tr>@empty<tr><td colspan="4" class="px-5 py-12 text-center text-[#17383B]/65">Belum ada akun Admin.</td></tr>@endforelse</tbody></table></div><div class="border-t border-[#17383B]/10 px-5 py-4">{{ $users->links() }}</div></div>
 @endsection

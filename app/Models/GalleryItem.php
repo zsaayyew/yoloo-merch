@@ -6,51 +6,20 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['gallery_category_id', 'title', 'caption', 'image_path', 'is_published', 'sort_order'])]
 class GalleryItem extends Model
 {
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'is_published' => 'boolean',
-        ];
-    }
+    protected $fillable = ['gallery_category_id', 'title', 'slug', 'description', 'status', 'sort_order'];
 
-    /**
-     * Get the category of this item.
-     *
-     * @return BelongsTo<GalleryCategory, $this>
-     */
     public function category(): BelongsTo
     {
         return $this->belongsTo(GalleryCategory::class, 'gallery_category_id');
     }
 
-    /**
-     * Scope a query to published items only.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopePublished(Builder $query): Builder
+    public function photos(): HasMany
     {
-        return $query->where('is_published', true);
-    }
-
-    /**
-     * Scope a query to the display order.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopeOrdered(Builder $query): Builder
-    {
-        return $query->orderBy('sort_order')->orderByDesc('id');
+        return $this->hasMany(GalleryPhoto::class)->orderBy('sort_order')->orderBy('id');
     }
 }

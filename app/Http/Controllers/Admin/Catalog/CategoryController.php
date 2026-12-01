@@ -3,119 +3,71 @@
 namespace App\Http\Controllers\Admin\Catalog;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Catalog\CategoryRequest;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CategoryController extends Controller
 {
-    /**
-     * Display a listing of the product categories (ADM-FR-004).
-     */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $search = trim((string) $request->query('q', ''));
-
-        return view('admin.categories.index', [
-            'search' => $search,
-            'categories' => Category::query()
-                ->withCount('products')
-                ->when($search !== '', function ($query) use ($search) {
-                    $query->where(function ($query) use ($search) {
-                        $query->where('name', 'like', "%{$search}%")
-                            ->orWhere('slug', 'like', "%{$search}%");
-                    });
-                })
-                ->ordered()
-                ->get(),
-        ]);
+        return view('admin.categories.index', ['categories' => Category::withCount('products')->orderBy('sort_order')->orderBy('name')->paginate(20)]);
     }
 
-    /**
-     * Show the form for creating a new category.
-     */
     public function create(): View
     {
-        return view('admin.categories.form', [
-            'category' => new Category(['is_active' => true]),
-        ]);
+        return view('admin.categories.form', ['category' => new Category]);
     }
 
-    /**
-     * Store a newly created category.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(CategoryRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = Category::uniqueSlug($data['name']);
+        $data = $request->validated();
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? '', $data['name']);
+        $data['is_active'] = $request->boolean('is_active');
+        Category::create($data);
 
-        Category::query()->create($data);
-
-        return redirect()
-            ->route('admin.categories.index')
-            ->with('status', 'Kategori produk berhasil ditambahkan.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
 
-    /**
-     * Show the form for editing the given category.
-     */
     public function edit(Category $category): View
     {
-        return view('admin.categories.form', [
-            'category' => $category,
-        ]);
+        return view('admin.categories.form', compact('category'));
     }
 
-    /**
-     * Update the given category.
-     */
-    public function update(Request $request, Category $category): RedirectResponse
+    public function update(CategoryRequest $request, Category $category): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['slug'] = Category::uniqueSlug($data['name'], $category->id);
+        $data = $request->validated();
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? '', $data['name'], $category);
+        $data['is_active'] = $request->boolean('is_active');
+
+        if (! $data['is_active'] && $category->products()->where('status', 'active')->exists()) {
+            return back()->withErrors(['is_active' => 'Arsipkan atau pindahkan produk aktif sebelum menonaktifkan kategori ini.'])->withInput();
+        }
 
         $category->update($data);
 
-        return redirect()
-            ->route('admin.categories.index')
-            ->with('status', 'Kategori produk berhasil diperbarui.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil diperbarui.');
     }
 
-    /**
-     * Remove the given category.
-     */
     public function destroy(Category $category): RedirectResponse
     {
-        if ($category->products()->exists()) {
-            return back()->withErrors([
-                'category' => 'Kategori masih memiliki produk. Pindahkan atau arsipkan produknya lebih dulu.',
-            ]);
+        if ($category->products()->where('status', 'active')->exists()) {
+            return back()->withErrors(['category' => 'Arsipkan atau pindahkan produk aktif sebelum menonaktifkan kategori ini.']);
         }
 
-        $category->delete();
+        $category->update(['is_active' => false]);
 
-        return redirect()
-            ->route('admin.categories.index')
-            ->with('status', 'Kategori produk berhasil dihapus.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori dinonaktifkan, data historis tetap tersimpan.');
     }
 
-    /**
-     * Validate the category payload.
-     *
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request): array
+    private function uniqueSlug(string $slug, string $name, ?Category $category = null): string
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
-        ]);
-
-        $data['is_active'] = $request->boolean('is_active');
-        $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
-
-        return $data;
+        $base = Str::slug($slug !== '' ? $slug : $name);
+        $candidate = $base;
+        $suffix = 2;
+        while (Category::where('slug', $candidate)->when($category, fn ($query) => $query->where('id', '!=', $category->id))->exists()) $candidate = $base.'-'.$suffix++;
+        return $candidate;
     }
 }

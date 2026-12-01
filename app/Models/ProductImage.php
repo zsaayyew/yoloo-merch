@@ -9,25 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['product_id', 'path', 'alt_text', 'is_primary', 'sort_order'])]
 class ProductImage extends Model
 {
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'is_primary' => 'boolean',
-        ];
-    }
-
-    /**
-     * Get the product of this image.
-     *
-     * @return BelongsTo<Product, $this>
-     */
-    public function product(): BelongsTo
-    {
-        return $this->belongsTo(Product::class);
-    }
+    protected $fillable = ['product_id', 'path', 'alt_text', 'is_primary', 'sort_order'];
+    protected function casts(): array { return ['is_primary' => 'boolean']; }
+    public function product(): BelongsTo { return $this->belongsTo(Product::class); }
 }

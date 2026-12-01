@@ -1,97 +1,11 @@
-{{--
-    PAGE-ADM-003 - Testimoni
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Catatan : Route /admin/content/testimonials (ADM-FR-007).
---}}
+{{-- PAGE-ADM-003: curated customer testimonials. --}}
 @extends('layouts.admin')
-
-@section('title', 'Testimoni')
-
+@section('title', 'Ulasan Pelanggan')
 @section('content')
-    <div class="space-y-6 bg-[#f8f8f8] p-4 sm:p-6">
-        @include('admin.partials.flash')
-
-        <x-admin.page-header title="Testimoni"
-            description="Ulasan pelanggan yang ditampilkan pada bagian ulasan di website.">
-            <x-slot:actions>
-                <a href="{{ route('admin.content.testimonials.create') }}"
-                   class="inline-flex min-h-10 items-center justify-center rounded-full bg-[#181818] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#333]">
-                    Tambah Testimoni
-                </a>
-            </x-slot:actions>
-        </x-admin.page-header>
-
-        <section class="overflow-hidden rounded-3xl border border-[#181818]/10 bg-white">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#181818]/10 text-sm">
-                    <thead class="bg-[#f8f8f8]">
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Pelanggan</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Ulasan</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Rating</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#181818]/50">Status</th>
-                            <th class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-[#181818]/50">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-[#181818]/5">
-                        @forelse ($testimonials as $testimonial)
-                            <tr>
-                                <td class="px-4 py-3">
-                                    <div class="flex items-center gap-3">
-                                        @if ($testimonial->photo_path)
-                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($testimonial->photo_path) }}"
-                                                 alt="Foto {{ $testimonial->customer_name }}"
-                                                 class="h-10 w-10 rounded-full object-cover">
-                                        @endif
-                                        <div>
-                                            <p class="font-bold text-[#181818]">{{ $testimonial->customer_name }}</p>
-                                            <p class="text-xs text-[#181818]/50">{{ $testimonial->customer_role ?: 'Pelanggan' }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="max-w-sm px-4 py-3 text-[#181818]/70">{{ \Illuminate\Support\Str::limit($testimonial->quote, 100) }}</td>
-                                <td class="px-4 py-3 font-bold text-[#14747b]">{{ $testimonial->rating }}/5</td>
-                                <td class="px-4 py-3">
-                                    <span @class([
-                                        'inline-flex rounded-full px-2.5 py-1 text-xs font-bold',
-                                        'bg-[#DDF3F0] text-[#124f53]' => $testimonial->is_published,
-                                        'bg-[#181818]/10 text-[#181818]/60' => ! $testimonial->is_published,
-                                    ])>
-                                        {{ $testimonial->is_published ? 'Tampil' : 'Disembunyikan' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex flex-wrap items-center justify-end gap-3">
-                                        <form method="POST" action="{{ route('admin.content.testimonials.publish', $testimonial) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="text-sm font-bold text-[#124f53] hover:underline">
-                                                {{ $testimonial->is_published ? 'Sembunyikan' : 'Tampilkan' }}
-                                            </button>
-                                        </form>
-
-                                        <a href="{{ route('admin.content.testimonials.edit', $testimonial) }}"
-                                           class="text-sm font-bold text-[#181818] hover:underline">Ubah</a>
-
-                                        <form method="POST" action="{{ route('admin.content.testimonials.destroy', $testimonial) }}"
-                                              onsubmit="return confirm('Hapus testimoni ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-sm font-bold text-[#b3261e] hover:underline">Hapus</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-10 text-center text-sm text-[#181818]/50">
-                                    Belum ada testimoni. Tambahkan ulasan pertama pelanggan Anda.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    </div>
+<div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Konten</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">Ulasan Pelanggan</h1><p class="mt-2 text-sm text-[#17383B]/70">Tampilkan hanya ulasan asli yang memiliki izin publikasi tercatat.</p></div><a href="{{ route('admin.content.testimonials.create') }}" class="inline-flex min-h-12 items-center rounded-full bg-[#17383B] px-5 font-bold text-white">Tambah ulasan <span class="ml-2">+</span></a></header>
+    <div class="overflow-hidden rounded-3xl border border-[#17383B]/10 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[48rem] text-left text-sm"><thead class="bg-[#DDF4F1]"><tr><th class="px-5 py-4">Ulasan</th><th class="px-5 py-4">Rating</th><th class="px-5 py-4">Izin</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Aksi</th></tr></thead><tbody class="divide-y divide-[#17383B]/10">
+        @forelse ($testimonials as $item)<tr class="hover:bg-[#F8F8F8]"><td class="max-w-xl px-5 py-4"><span class="font-bold text-[#17383B]">{{ $item->display_name }}</span><p class="mt-1 line-clamp-2 text-xs leading-5 text-[#17383B]/70">{{ $item->review_text }}</p></td><td class="px-5 py-4">{{ $item->rating ? $item->rating.'/5' : '—' }}</td><td class="px-5 py-4">{{ $item->consent_date?->format('d/m/Y') ?? 'Belum tercatat' }}</td><td class="px-5 py-4">{{ ucfirst($item->status) }}</td><td class="px-5 py-4"><div class="flex gap-3"><a class="font-bold text-[#124f53] underline" href="{{ route('admin.content.testimonials.edit', $item) }}">Edit</a>@if ($item->status !== 'archived')<form method="POST" action="{{ route('admin.content.testimonials.destroy', $item) }}" onsubmit="return confirm('Arsipkan ulasan ini?')">@csrf @method('DELETE')<button class="font-semibold text-red-700 underline">Arsipkan</button></form>@endif</div></td></tr>@empty<tr><td colspan="5" class="px-5 py-12 text-center text-[#17383B]/65">Belum ada ulasan yang dikelola.</td></tr>@endforelse
+        </tbody></table></div>@if ($testimonials->hasPages())<div class="border-t border-[#17383B]/10 px-5 py-4">{{ $testimonials->links() }}</div>@endif</div>
+</div>
 @endsection

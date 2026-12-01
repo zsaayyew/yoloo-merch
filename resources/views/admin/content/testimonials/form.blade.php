@@ -1,98 +1,16 @@
-{{--
-    PAGE-ADM-003 - Form Testimoni
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
---}}
+{{-- PAGE-ADM-003: one form for create/edit. --}}
 @extends('layouts.admin')
-
-@section('title', $testimonial->exists ? 'Ubah Testimoni' : 'Tambah Testimoni')
-
+@section('title', $testimonial->exists ? 'Edit Ulasan' : 'Tambah Ulasan')
 @section('content')
-    @php($editing = $testimonial->exists)
-
-    <div class="space-y-6 bg-[#f8f8f8] p-4 sm:p-6">
-        @include('admin.partials.flash')
-
-        <x-admin.page-header
-            :title="$editing ? 'Ubah Testimoni' : 'Tambah Testimoni'"
-            description="Ulasan akan tampil di website hanya jika ditandai tampil." />
-
-        <form method="POST"
-              action="{{ $editing ? route('admin.content.testimonials.update', $testimonial) : route('admin.content.testimonials.store') }}"
-              enctype="multipart/form-data" class="space-y-4 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-            @csrf
-            @if ($editing)
-                @method('PUT')
-            @endif
-
-            <div class="grid gap-4 lg:grid-cols-2">
-                @include('admin.partials.field-input', [
-                    'name' => 'customer_name',
-                    'label' => 'Nama Pelanggan',
-                    'value' => $testimonial->customer_name,
-                    'required' => true,
-                ])
-
-                @include('admin.partials.field-input', [
-                    'name' => 'customer_role',
-                    'label' => 'Keterangan (instansi/komunitas)',
-                    'value' => $testimonial->customer_role,
-                    'hint' => 'Contoh: Ketua BEM Universitas, Pemilik Kedai Kopi',
-                ])
-            </div>
-
-            <div class="grid gap-4 lg:grid-cols-3">
-                @include('admin.partials.field-select', [
-                    'name' => 'rating',
-                    'label' => 'Rating',
-                    'value' => $testimonial->rating ?? 5,
-                    'options' => [5 => '5 - Sangat baik', 4 => '4 - Baik', 3 => '3 - Cukup', 2 => '2 - Kurang', 1 => '1 - Buruk'],
-                    'required' => true,
-                ])
-
-                @include('admin.partials.field-input', [
-                    'name' => 'sort_order',
-                    'label' => 'Urutan Tampil',
-                    'value' => $testimonial->sort_order ?? 0,
-                    'type' => 'number',
-                    'hint' => 'Angka kecil tampil lebih dulu.',
-                ])
-            </div>
-
-            @include('admin.partials.field-textarea', [
-                'name' => 'quote',
-                'label' => 'Isi Ulasan',
-                'value' => $testimonial->quote,
-                'rows' => 4,
-                'required' => true,
-            ])
-
-            <div class="grid gap-4 lg:grid-cols-2">
-                <div>
-                    <label for="photo" class="block text-sm font-bold text-[#181818]">Foto Pelanggan (opsional)</label>
-                    <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp"
-                           class="mt-1 w-full rounded-xl border border-[#181818]/20 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[#124f53] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white">
-                    @error('photo')
-                        <p class="mt-1 text-xs font-semibold text-[#b3261e]">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                @include('admin.partials.field-checkbox', [
-                    'name' => 'is_published',
-                    'label' => 'Tampilkan di website',
-                    'checked' => $testimonial->is_published,
-                ])
-            </div>
-
-            <div class="flex flex-wrap justify-end gap-2">
-                <a href="{{ route('admin.content.testimonials.index') }}"
-                   class="inline-flex min-h-11 items-center justify-center rounded-full border-2 border-[#181818] px-5 py-2.5 text-sm font-bold text-[#181818] hover:bg-[#58C0C8]/20">
-                    Batal
-                </a>
-                <button type="submit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#181818] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#333]">
-                    {{ $editing ? 'Simpan Perubahan' : 'Simpan Testimoni' }}
-                </button>
-            </div>
-        </form>
-    </div>
+<div class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Konten / Ulasan</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">{{ $testimonial->exists ? 'Edit ulasan' : 'Tambah ulasan' }}</h1></header>
+    <form method="POST" enctype="multipart/form-data" action="{{ $testimonial->exists ? route('admin.content.testimonials.update', $testimonial) : route('admin.content.testimonials.store') }}" class="space-y-5 rounded-3xl border border-[#17383B]/10 bg-white p-6 shadow-sm sm:p-8">@csrf @if($testimonial->exists) @method('PUT') @endif
+        <div class="grid gap-5 sm:grid-cols-2"><label class="block text-sm font-bold">Nama tampilan<input required maxlength="120" name="display_name" value="{{ old('display_name', $testimonial->display_name) }}" class="mt-2 block w-full">@error('display_name')<span class="text-sm text-red-700">{{ $message }}</span>@enderror</label><label class="block text-sm font-bold">Produk (opsional)<input maxlength="160" name="ordered_product" value="{{ old('ordered_product', $testimonial->ordered_product) }}" class="mt-2 block w-full"></label><label class="block text-sm font-bold">Rating<input type="number" min="1" max="5" name="rating" value="{{ old('rating', $testimonial->rating) }}" class="mt-2 block w-full"></label><label class="block text-sm font-bold">Status<select name="status" class="mt-2 block w-full"><option value="draft" @selected(old('status', $testimonial->status ?: 'draft') === 'draft')>Draft</option><option value="published" @selected(old('status', $testimonial->status) === 'published')>Dipublikasikan</option><option value="archived" @selected(old('status', $testimonial->status) === 'archived')>Arsip</option></select></label>
+        <label class="block text-sm font-bold sm:col-span-2">Teks ulasan<textarea required maxlength="3000" name="review_text" rows="5" class="mt-2 block w-full">{{ old('review_text', $testimonial->review_text) }}</textarea>@error('review_text')<span class="text-sm text-red-700">{{ $message }}</span>@enderror</label>
+        <label class="block text-sm font-bold">Urutan tampil<input type="number" min="0" name="sort_order" value="{{ old('sort_order', $testimonial->sort_order ?? 0) }}" class="mt-2 block w-full"></label><label class="block text-sm font-bold">Foto ulasan<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full">@if($testimonial->photo_path)<span class="mt-2 flex items-center gap-2 text-sm font-normal"><input type="checkbox" name="remove_photo" value="1"> Hapus foto saat disimpan</span>@endif</label>
+        <label class="block text-sm font-bold sm:col-span-2">Teks alternatif foto<input maxlength="200" name="photo_alt" value="{{ old('photo_alt', $testimonial->photo_alt) }}" class="mt-2 block w-full"></label>
+        <label class="block text-sm font-bold">Bukti izin publikasi<input maxlength="255" name="consent_reference" value="{{ old('consent_reference', $testimonial->consent_reference) }}" class="mt-2 block w-full" placeholder="Referensi internal / catatan izin">@error('consent_reference')<span class="text-sm text-red-700">{{ $message }}</span>@enderror</label><label class="block text-sm font-bold">Tanggal izin<input type="date" name="consent_date" value="{{ old('consent_date', $testimonial->consent_date?->format('Y-m-d')) }}" class="mt-2 block w-full"></label></div>
+        <p class="rounded-xl bg-[#FFF0D5] p-4 text-sm leading-6 text-[#594114]">Ulasan hanya dapat diterbitkan jika bukti izin dan tanggalnya dicatat. Jangan menulis ulasan atas nama pelanggan.</p>
+        <div class="flex gap-3 border-t border-[#17383B]/10 pt-5"><button class="min-h-12 rounded-full bg-[#17383B] px-6 font-bold text-white">Simpan ulasan</button><a href="{{ route('admin.content.testimonials.index') }}" class="inline-flex min-h-12 items-center rounded-full border border-[#17383B]/20 px-6 font-bold">Batal</a></div>
+    </form>
+</div>
 @endsection

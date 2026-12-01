@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Enums\OrderChannel;
 
 class ReportFilterRequest extends FormRequest
 {
@@ -12,7 +13,7 @@ class ReportFilterRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->hasRole('admin', 'owner') ?? false;
     }
 
     /**
@@ -23,7 +24,10 @@ class ReportFilterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'expense_category_id' => ['nullable', 'integer', 'exists:expense_categories,id'],
+            'channel' => ['nullable', Rule::enum(OrderChannel::class)],
         ];
     }
 }

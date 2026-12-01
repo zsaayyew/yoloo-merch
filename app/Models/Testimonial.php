@@ -9,38 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['customer_name', 'customer_role', 'rating', 'quote', 'photo_path', 'is_published', 'sort_order'])]
 class Testimonial extends Model
 {
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'rating' => 'integer',
-            'is_published' => 'boolean',
-        ];
-    }
-
-    /**
-     * Scope a query to published testimonials only.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopePublished(Builder $query): Builder
-    {
-        return $query->where('is_published', true);
-    }
-
-    /**
-     * Scope a query to the display order.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopeOrdered(Builder $query): Builder
-    {
-        return $query->orderBy('sort_order')->orderByDesc('id');
-    }
+    protected $fillable = ['display_name', 'ordered_product', 'review_text', 'rating', 'photo_path', 'photo_alt', 'consent_reference', 'consent_date', 'status', 'sort_order'];
+    protected function casts(): array { return ['rating' => 'integer', 'consent_date' => 'date']; }
+    public function scopePublished($query) { return $query->where('status', 'published'); }
 }
