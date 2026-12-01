@@ -3,49 +3,48 @@
 namespace App\Http\Controllers\Admin\Content;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Content\SiteSettingRequest;
 use App\Models\SiteSetting;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SiteSettingController extends Controller
 {
-    /**
-     * Show the business profile form (PAGE-ADM-003, ADM-FR-007).
-     */
+    private const KEYS = [
+        'business_name', 'contact_whatsapp', 'contact_email', 'instagram_handle', 'contact_address', 'business_hours',
+        'home_hero_eyebrow', 'home_hero_title', 'home_hero_description', 'home_intro_title', 'home_intro_body',
+        'about_tagline', 'about_paragraph_1', 'about_paragraph_2',
+    ];
+
     public function edit(): View
     {
-        return view('admin.content.settings.edit', [
-            'fields' => SiteSetting::FIELDS,
-            'values' => SiteSetting::profile(),
-        ]);
+        return view('admin.content.site-settings.edit', ['settings' => SiteSetting::whereIn('key', self::KEYS)->pluck('value', 'key')->all()]);
     }
 
-    /**
-     * Update the business profile.
-     */
-    public function update(Request $request): RedirectResponse
+    public function update(SiteSettingRequest $request, AuditLogger $audit): RedirectResponse
     {
-        $request->validate([
-            'settings' => ['required', 'array'],
-            'settings.business_name' => ['required', 'string', 'max:120'],
-            'settings.tagline' => ['nullable', 'string', 'max:160'],
-            'settings.description' => ['nullable', 'string', 'max:2000'],
-            'settings.address' => ['nullable', 'string', 'max:500'],
-            'settings.phone' => ['nullable', 'string', 'max:40'],
-            'settings.whatsapp' => ['nullable', 'string', 'max:40'],
-            'settings.email' => ['nullable', 'email', 'max:120'],
-            'settings.instagram' => ['nullable', 'string', 'max:120'],
-            'settings.operating_hours' => ['nullable', 'string', 'max:160'],
-            'settings.maps_url' => ['nullable', 'url', 'max:255'],
-        ]);
+        $data = $request->validated();
 
-        foreach (array_keys(SiteSetting::FIELDS) as $key) {
-            SiteSetting::put($key, $request->input("settings.{$key}"));
-        }
+        DB::transaction(function () use ($data, $request, $audit): void {
+            foreach (self::KEYS as $key) {
+                $setting = SiteSetting::query()->where('key', $key)->lockForUpdate()->first();
+                $oldValue = $setting?->value;
+                $setting ??= new SiteSetting(['key' => $key]);
+                $setting->fill([
+                    'value' => trim($data[$key]),
+                    'label' => str($key)->replace('_', ' ')->title()->toString(),
+                    'group' => str_starts_with($key, 'home_') ? 'homepage' : (str_starts_with($key, 'about_') ? 'about' : (str_starts_with($key, 'contact_') || $key === 'business_hours' ? 'contact' : 'general')),
+                    'value_type' => 'text', 'is_public' => true, 'updated_by_user_id' => $request->user()->id,
+                ])->save();
 
-        return redirect()
-            ->route('admin.content.settings.edit')
-            ->with('status', 'Profil usaha berhasil disimpan.');
+                if ($oldValue !== $setting->value) {
+                    $audit->log('site_setting.updated', $setting, null, ['value' => ['old' => $oldValue, 'new' => $setting->value]]);
+                }
+            }
+        });
+
+        return back()->with('success', 'Informasi website berhasil diperbarui dan langsung tampil pada halaman publik.');
     }
 }

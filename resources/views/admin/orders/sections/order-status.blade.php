@@ -1,56 +1,8 @@
-{{--
-    PAGE-FIN-002 - Section 'order-status' (Detail Order)
-    Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
-    Catatan : Variabel dari OrderController::show: $order, $statusTargets, $canCancel.
-              Status pembayaran dihitung otomatis dan tidak mengubah status pengerjaan (FIN-BR-006).
-              Aturan transisi ada di StatusTransitionService.
-    Status  : diimplementasikan (FIN-FR-010, FIN-FR-016).
---}}
-<section class="rounded-xl border border-gray-200 bg-white p-4">
-    <h2 class="text-base font-semibold text-gray-900">Status Pengerjaan</h2>
-    <p class="mt-1 text-sm text-gray-600">
-        Status saat ini: <span class="font-medium text-gray-900">{{ $order->status->label() }}</span>.
-        Status pembayaran dihitung otomatis dan tidak mengubah status pengerjaan.
-    </p>
-
-    @if ($errors->status->any())
-        <ul class="mt-3 list-disc space-y-1 rounded-lg bg-red-50 px-8 py-2 text-sm text-red-800" role="alert">
-            @foreach ($errors->status->all() as $message)
-                <li>{{ $message }}</li>
-            @endforeach
-        </ul>
-    @endif
-
-    @if (! empty($statusTargets))
-        <form method="POST" action="{{ route('admin.orders.status.update', $order) }}"
-            class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,15rem)_1fr_auto] sm:items-end">
-            @csrf
-            @method('PATCH')
-
-            <div>
-                <label for="order-status-target" class="mb-1 block text-sm font-medium text-gray-700">Ubah status menjadi</label>
-                <select id="order-status-target" name="status" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                    @foreach ($statusTargets as $value => $label)
-                        <option value="{{ $value }}" @selected(old('status') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="order-status-note" class="mb-1 block text-sm font-medium text-gray-700">Catatan (opsional)</label>
-                <input type="text" id="order-status-note" name="note" value="{{ old('note') }}" maxlength="500"
-                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-            </div>
-
-            <button type="submit" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
-                Simpan Status
-            </button>
-        </form>
-    @elseif (! $canCancel)
-        <p class="mt-3 text-sm text-gray-500">Status ini adalah status akhir dan tidak dapat diubah.</p>
-    @endif
-
-    @if ($canCancel)
-        @include('admin.orders.modals.cancel-order')
-    @endif
+<section class="rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-black text-[#17383B]">Status order</h2><p class="mt-1 text-sm text-[#17383B]/65">Status pengerjaan terpisah dari status pembayaran.</p></div>@include('admin.orders.sections.status-pill', ['enum' => $order->status])</div>
+    @if($hasUnfinalizedItems)<p class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Harga item masih berupa estimasi. Gunakan tombol Edit / tetapkan harga sebelum memajukan status order.</p>@endif
+    <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt class="text-[#17383B]/60">Pembayaran</dt><dd class="mt-1">@include('admin.orders.sections.status-pill', ['enum' => $order->payment_status])</dd></div><div><dt class="text-[#17383B]/60">Tipe</dt><dd class="mt-1 font-semibold text-[#17383B]">{{ $order->type->label() }}</dd></div><div><dt class="text-[#17383B]/60">Pemenuhan</dt><dd class="mt-1 font-semibold text-[#17383B]">{{ $order->fulfillment === 'pickup' ? 'Ambil di tempat' : $order->fulfillment }}</dd></div><div><dt class="text-[#17383B]/60">Tanggal order</dt><dd class="mt-1 font-semibold text-[#17383B]">{{ $order->ordered_at?->format('d/m/Y H:i') }}</dd></div><div><dt class="text-[#17383B]/60">Asal request</dt><dd class="mt-1 font-semibold">@if($order->sourceRequest)<a href="{{ route('admin.requests.show',$order->sourceRequest) }}" class="text-[#124f53] underline">{{ $order->sourceRequest->code }}</a>@else—@endif</dd></div><div class="sm:col-span-2 lg:col-span-3"><dt class="text-[#17383B]/60">Catatan order</dt><dd class="mt-1 whitespace-pre-line">{{ $order->notes ?: '—' }}</dd></div></dl>
+    @if($orderStatusTargets)<form method="POST" action="{{ route('admin.orders.status.update',$order) }}" class="mt-5 grid gap-3 rounded-2xl bg-[#F2F8F7] p-4 sm:grid-cols-[1fr_1.3fr_auto]">@csrf @method('PATCH')<label class="text-sm font-bold">Status berikutnya<select name="status" required class="mt-1 min-h-11 w-full rounded-xl border border-[#17383B]/20 bg-white px-3">@foreach($orderStatusTargets as $value=>$label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label><label class="text-sm font-bold">Catatan (opsional)<input name="note" maxlength="2000" class="mt-1 min-h-11 w-full rounded-xl border border-[#17383B]/20 bg-white px-3"></label><button class="min-h-11 self-end rounded-full bg-[#17383B] px-5 font-bold text-white">Perbarui status</button></form>@endif
+    @if($canCancelOrder)<form method="POST" action="{{ route('admin.orders.cancel',$order) }}" class="mt-4 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-end">@csrf @method('PATCH')<label class="flex-1 text-sm font-bold text-red-900">Batalkan transaksi — Owner saja<input name="reason" required minlength="5" maxlength="2000" placeholder="Alasan pembatalan" class="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3"></label><button onclick="return confirm('Batalkan transaksi ini?')" class="min-h-11 rounded-full border border-red-300 px-5 font-bold text-red-800">Batalkan order</button></form>@endif
+    @if($order->cancelled_at)<div class="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-900"><strong>Dibatalkan {{ $order->cancelled_at->format('d/m/Y H:i') }}.</strong><p class="mt-1 whitespace-pre-line">{{ $order->cancellation_reason }}</p></div>@endif
 </section>

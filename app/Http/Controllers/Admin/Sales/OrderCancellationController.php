@@ -9,7 +9,6 @@ use App\Models\Order;
 use App\Services\Finance\FinanceRuleException;
 use App\Services\Sales\StatusTransitionService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * PRD-05 FIN - Pembatalan transaksi (FIN-FR-016). Owner saja, alasan wajib.
@@ -17,26 +16,14 @@ use Illuminate\Support\Facades\Gate;
  */
 class OrderCancellationController extends Controller
 {
-    public function store(
-        CancelOrderRequest $request,
-        Order $order,
-        StatusTransitionService $transitions,
-    ): RedirectResponse {
-        Gate::authorize('cancel', $order);
-
+    public function update(CancelOrderRequest $request, Order $order, StatusTransitionService $transitions): RedirectResponse
+    {
         try {
-            $transitions->changeOrderStatus(
-                $order,
-                OrderStatus::Cancelled,
-                $request->user(),
-                $request->validated('reason'),
-            );
-        } catch (FinanceRuleException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            $transitions->changeOrderStatus($order, OrderStatus::Cancelled, $request->user(), $request->validated('reason'));
+        } catch (FinanceRuleException $exception) {
+            return back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return redirect()
-            ->route('admin.orders.show', $order)
-            ->with('success', 'Transaksi dibatalkan. Pembayaran dan refund yang sudah tercatat tetap tersimpan.');
+        return back()->with('success', 'Transaksi dibatalkan. Pembayaran dan histori tetap tersimpan.');
     }
 }

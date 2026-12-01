@@ -39,10 +39,6 @@ Route::get('/produk', [CatalogController::class, 'index'])->name('catalog.index'
 Route::get('/produk/kategori/{category:slug}', [CatalogController::class, 'category'])->name('catalog.category');
 Route::get('/produk/{product:slug}', [ProductController::class, 'show'])->name('products.show');
 Route::post('/produk/{product:slug}/estimasi', PriceEstimateController::class)->name('products.estimate');
-Route::get('/produk', [\App\Http\Controllers\PublicSite\Catalog\CatalogController::class, 'index'])->name('catalog.index');
-Route::get('/produk/kategori/{category:slug}', [\App\Http\Controllers\PublicSite\Catalog\CatalogController::class, 'category'])->name('catalog.category');
-Route::get('/produk/{product:slug}', [\App\Http\Controllers\PublicSite\Catalog\ProductController::class, 'show'])->name('products.show');
-Route::post('/produk/{product:slug}/estimasi', \App\Http\Controllers\PublicSite\Catalog\PriceEstimateController::class)->name('products.estimate');
 
 // PRD-03 ORD
 Route::post('/lampiran', [\App\Http\Controllers\PublicSite\Ordering\AttachmentController::class, 'store'])->middleware('throttle:30,1')->name('attachments.store');

@@ -4,6 +4,7 @@
 import './app';
 import './public/mobile-nav.js';
 import './public/gallery-filter.js';
+import './public/contact-map.js';
 import './public/product-configurator.js';
 import { initSubmitGuard } from './shared/submit-guard';
 

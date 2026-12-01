@@ -99,17 +99,23 @@ class RequestConversionService
                     throw new FinanceRuleException('Nominal DP tidak boleh melebihi total order.');
                 }
 
+                $quantity = max((int) $locked->quantity, 1);
+                $unitPrice = intdiv($total, $quantity);
+                $itemSubtotal = $unitPrice * $quantity;
+                $roundingAdjustment = $total - $itemSubtotal;
+
                 $order = Order::create([
                     'code' => $this->generateOrderCode(),
                     'customer_id' => $locked->customer_id,
+                    'customer_name_snapshot' => $locked->customer_name_snapshot ?: $locked->customer?->name,
                     'type' => OrderType::Custom,
                     'channel' => $locked->channel,
                     'source_request_id' => $locked->getKey(),
                     'status' => OrderStatus::AwaitingPayment,
                     'payment_status' => PaymentStatus::Unpaid,
-                    'subtotal' => $total,
+                    'subtotal' => $itemSubtotal,
                     'discount' => 0,
-                    'additional_fee' => 0,
+                    'additional_fee' => $roundingAdjustment,
                     'total' => $total,
                     'agreed_dp_amount' => $agreedDp,
                     'payment_terms_note' => filled($paymentTerms) ? trim((string) $paymentTerms) : $locked->quotation_terms,
@@ -118,21 +124,15 @@ class RequestConversionService
                     'ordered_at' => now(),
                 ]);
 
-                // FIN-BR-003: kuantitas x harga satuan harus sama dengan subtotal. Jika nominal penawaran tidak
-                // habis dibagi kuantitas, simpan sebagai satu item dan catat jumlah request di deskripsi.
-                $requestedQuantity = max((int) $locked->quantity, 1);
-                $quantity = $total % $requestedQuantity === 0 ? $requestedQuantity : 1;
-                $quantityNote = $quantity === $requestedQuantity ? '' : "\n\nJumlah pada request: ".$requestedQuantity;
-
                 OrderItem::create([
                     'order_id' => $order->getKey(),
                     'product_id' => $locked->product_id,
                     'product_name_snapshot' => $locked->product_name_snapshot ?: 'Custom order',
                     'options_snapshot' => $locked->options_snapshot ?? [],
                     'quantity' => $quantity,
-                    'price_model' => 'quotation',
-                    'unit_price' => intdiv($total, $quantity),
-                    'subtotal' => $total,
+                    'price_model' => 'custom',
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $itemSubtotal,
                     'price_status' => OrderItem::PRICE_FINAL,
                     'description' => trim($locked->description."\n\n".($locked->specification ?? '').$quantityNote),
                 ]);

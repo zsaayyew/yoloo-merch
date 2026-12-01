@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin\Finance;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CancelInvoiceRequest extends FormRequest
@@ -12,7 +11,7 @@ class CancelInvoiceRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->isOwner() ?? false;
     }
 
     /**
@@ -23,7 +22,9 @@ class CancelInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'reason' => ['required', 'string', 'min:5', 'max:2000'],
+            'due_at' => ['nullable', 'date'],
+            'terms' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

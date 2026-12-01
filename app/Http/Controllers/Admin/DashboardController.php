@@ -2,102 +2,44 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\OrderStatus;
+use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Collaboration;
-use App\Models\GalleryCategory;
 use App\Models\GalleryItem;
-use App\Models\Media;
-use App\Models\PricingConfiguration;
+use App\Models\Order;
+use App\Models\OrderRequest;
 use App\Models\Product;
-use App\Models\Role;
-use App\Models\SiteContent;
 use App\Models\Testimonial;
-use App\Models\User;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    /**
-     * Show the admin dashboard (PAGE-ADM-002, ADM-FR-002).
-     */
     public function __invoke(): View
     {
-        $productTotal = Product::count();
-        $productActive = Product::where('status', 'active')->count();
-        $productDraft = Product::where('status', 'draft')->count();
-        $productArchived = Product::where('status', 'archived')->count();
-
-        $categoryTotal = Category::count();
-        $categoryActive = Category::where('is_active', true)->count();
-
-        $pricingTotal = PricingConfiguration::count();
-        $pricingActive = PricingConfiguration::where('status', 'active')->count();
-
-        $adminAccounts = User::whereHas('role', fn ($query) => $query->where('name', Role::ADMIN));
-
-        $cards = [
-            [
-                'label' => 'Produk',
-                'value' => $productTotal,
-                'note' => sprintf('%d aktif · %d draft · %d arsip', $productActive, $productDraft, $productArchived),
-                'route' => 'admin.products.index',
-            ],
-            [
-                'label' => 'Kategori Produk',
-                'value' => $categoryTotal,
-                'note' => sprintf('%d aktif · %d nonaktif', $categoryActive, $categoryTotal - $categoryActive),
-                'route' => 'admin.categories.index',
-            ],
-            [
-                'label' => 'Konfigurasi Harga',
-                'value' => $pricingTotal,
-                'note' => sprintf('%d konfigurasi aktif', $pricingActive),
-                'route' => 'admin.pricing.index',
-            ],
-            [
-                'label' => 'Konten Halaman',
-                'value' => SiteContent::count(),
-                'note' => 'Beranda, tentang, dan profil usaha',
-                'route' => 'admin.content.homepage.edit',
-            ],
-            [
-                'label' => 'Testimoni',
-                'value' => Testimonial::count(),
-                'note' => 'Ulasan yang tampil di website',
-                'route' => 'admin.content.testimonials.index',
-            ],
-            [
-                'label' => 'Kolaborasi',
-                'value' => Collaboration::count(),
-                'note' => 'Dokumentasi kerja sama',
-                'route' => 'admin.content.collaborations.index',
-            ],
-            [
-                'label' => 'Galeri',
-                'value' => GalleryItem::count(),
-                'note' => sprintf('%d kategori galeri', GalleryCategory::count()),
-                'route' => 'admin.content.gallery.index',
-            ],
-            [
-                'label' => 'Media',
-                'value' => Media::count(),
-                'note' => 'Berkas yang dipakai konten website',
-                'route' => 'admin.media.index',
-            ],
-        ];
-
-        if (request()->user()?->isOwner()) {
-            $cards[] = [
-                'label' => 'Akun Admin',
-                'value' => (clone $adminAccounts)->count(),
-                'note' => sprintf('%d aktif', (clone $adminAccounts)->where('is_active', true)->count()),
-                'route' => 'admin.users.index',
-            ];
-        }
+        $orderStatuses = collect(OrderStatus::cases())->mapWithKeys(fn ($status) => [
+            $status->value => ['label' => $status->label(), 'count' => Order::where('status', $status->value)->count()],
+        ]);
 
         return view('admin.dashboard.index', [
-            'cards' => $cards,
+            'productCount' => Product::count(),
+            'activeProductCount' => Product::where('status', 'active')->count(),
+            'categoryCount' => Category::where('is_active', true)->count(),
+            'publishedGalleryCount' => GalleryItem::query()->where('status', 'published')
+                ->whereHas('category', fn ($query) => $query->where('is_active', true))
+                ->whereHas('photos')->count(),
+            'publishedTestimonialCount' => Testimonial::query()->where('status', 'published')
+                ->whereNotNull('consent_reference')->whereNotNull('consent_date')->count(),
+            'publishedCollaborationCount' => Collaboration::query()->where('status', 'published')
+                ->whereNotNull('permission_reference')->whereNotNull('permission_date')->count(),
+            'orderCount' => Order::count(),
+            'activeOrderCount' => Order::whereNotIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])->count(),
+            'newRequestCount' => OrderRequest::where('status', RequestStatus::New->value)->count(),
+            'monthlySales' => (int) Order::whereNot('status', OrderStatus::Cancelled->value)
+                ->whereBetween('ordered_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total'),
+            'orderStatuses' => $orderStatuses,
+            'recentOrders' => Order::with('customer')->latest('ordered_at')->limit(6)->get(),
         ]);
     }
 }

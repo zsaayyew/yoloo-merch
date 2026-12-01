@@ -1,204 +1,35 @@
-{{--
-    PAGE-ADM-004 - Form Produk
-    Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
-    Catatan : Route /admin/products/create dan /admin/products/{product}/edit (ADM-FR-004).
---}}
+{{-- PAGE-ADM-004: single create/edit form for catalog products. --}}
 @extends('layouts.admin')
-
-@section('title', $product->exists ? 'Ubah Produk' : 'Tambah Produk')
-
+@section('title', $product->exists ? 'Edit Produk' : 'Tambah Produk')
 @section('content')
-    @php
-        $editing = $product->exists;
-
-        $specRows = collect($specifications)
-            ->map(fn ($value, $label) => ['label' => (string) $label, 'value' => (string) $value])
-            ->values()
-            ->take(5)
-            ->all();
-
-        while (count($specRows) < 5) {
-            $specRows[] = ['label' => '', 'value' => ''];
-        }
-    @endphp
-
-    <div class="space-y-6 bg-[#f8f8f8] p-4 sm:p-6">
-        @include('admin.partials.flash')
-
-        <x-admin.page-header
-            :title="$editing ? 'Ubah Produk' : 'Tambah Produk'"
-            description="Lengkapi informasi produk, gambar, opsi, lalu atur konfigurasi harganya.">
-            @if ($editing)
-                <x-slot:actions>
-                    <a href="{{ route('admin.products.options.index', $product) }}"
-                       class="inline-flex min-h-10 items-center justify-center rounded-full border-2 border-[#181818] px-4 py-2 text-sm font-bold text-[#181818] hover:bg-[#58C0C8]/20">
-                        Kelola Opsi
-                    </a>
-                    <a href="{{ route('admin.pricing.create', $product) }}"
-                       class="inline-flex min-h-10 items-center justify-center rounded-full border-2 border-[#181818] px-4 py-2 text-sm font-bold text-[#181818] hover:bg-[#58C0C8]/20">
-                        Atur Harga
-                    </a>
-                </x-slot:actions>
-            @endif
-        </x-admin.page-header>
-
-        <form method="POST"
-              action="{{ $editing ? route('admin.products.update', $product) : route('admin.products.store') }}"
-              enctype="multipart/form-data" class="space-y-4">
-            @csrf
-            @if ($editing)
-                @method('PUT')
-            @endif
-
-            <section class="space-y-4 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-                <h2 class="text-lg font-black tracking-tight text-[#181818]">Informasi Dasar</h2>
-
-                <div class="grid gap-4 lg:grid-cols-2">
-                    @include('admin.partials.field-input', [
-                        'name' => 'name',
-                        'label' => 'Nama Produk',
-                        'value' => $product->name,
-                        'required' => true,
-                    ])
-
-                    @include('admin.partials.field-select', [
-                        'name' => 'category_id',
-                        'label' => 'Kategori',
-                        'value' => $product->category_id,
-                        'options' => $categories->pluck('name', 'id')->all(),
-                        'placeholder' => 'Pilih kategori',
-                        'required' => true,
-                    ])
-                </div>
-
-                @include('admin.partials.field-textarea', [
-                    'name' => 'description',
-                    'label' => 'Deskripsi',
-                    'value' => $product->description,
-                    'rows' => 4,
-                ])
-
-                <div class="grid gap-4 lg:grid-cols-2">
-                    @include('admin.partials.field-select', [
-                        'name' => 'price_model',
-                        'label' => 'Model Harga',
-                        'value' => $product->price_model,
-                        'options' => $priceModels,
-                        'required' => true,
-                    ])
-
-                    @include('admin.partials.field-select', [
-                        'name' => 'status',
-                        'label' => 'Status Produk',
-                        'value' => $product->status,
-                        'options' => $statuses,
-                        'required' => true,
-                    ])
-                </div>
-
-                @include('admin.partials.field-checkbox', [
-                    'name' => 'allows_direct_purchase',
-                    'label' => 'Boleh dipesan langsung lewat katalog',
-                    'checked' => $product->allows_direct_purchase,
-                    'hint' => 'Matikan bila produk hanya dilayani melalui permintaan penawaran.',
-                ])
-            </section>
-
-            <section class="space-y-4 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-                <div>
-                    <h2 class="text-lg font-black tracking-tight text-[#181818]">Spesifikasi</h2>
-                    <p class="text-sm text-[#181818]/60">Isi nama dan nilai spesifikasi. Baris kosong diabaikan.</p>
-                </div>
-
-                @foreach ($specRows as $index => $row)
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        @include('admin.partials.field-input', [
-                            'name' => "specifications.{$index}.label",
-                            'label' => 'Nama Spesifikasi',
-                            'value' => $row['label'],
-                        ])
-
-                        @include('admin.partials.field-input', [
-                            'name' => "specifications.{$index}.value",
-                            'label' => 'Nilai',
-                            'value' => $row['value'],
-                        ])
-                    </div>
-                @endforeach
-            </section>
-
-            <section class="space-y-4 rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-                <div>
-                    <h2 class="text-lg font-black tracking-tight text-[#181818]">Gambar Produk</h2>
-                    <p class="text-sm text-[#181818]/60">Unggah hingga 6 gambar sekaligus. Gambar pertama menjadi foto utama.</p>
-                </div>
-
-                <div>
-                    <label for="images" class="block text-sm font-bold text-[#181818]">Tambah Gambar</label>
-                    <input id="images" type="file" name="images[]" multiple
-                           accept="image/jpeg,image/png,image/webp"
-                           class="mt-1 w-full rounded-xl border border-[#181818]/20 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[#124f53] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white">
-                    @error('images')
-                        <p class="mt-1 text-xs font-semibold text-[#b3261e]">{{ $message }}</p>
-                    @enderror
-                    @error('images.*')
-                        <p class="mt-1 text-xs font-semibold text-[#b3261e]">{{ $message }}</p>
-                    @enderror
-                </div>
-            </section>
-
-            <div class="flex flex-wrap justify-end gap-2">
-                <a href="{{ route('admin.products.index') }}"
-                   class="inline-flex min-h-11 items-center justify-center rounded-full border-2 border-[#181818] px-5 py-2.5 text-sm font-bold text-[#181818] hover:bg-[#58C0C8]/20">
-                    Batal
-                </a>
-                <button type="submit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#181818] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#333]">
-                    {{ $editing ? 'Simpan Perubahan' : 'Simpan Produk' }}
-                </button>
+<div class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-sm font-bold uppercase tracking-wide text-[#14747b]">Katalog / Produk</p><h1 class="mt-2 text-3xl font-black text-[#17383B]">{{ $product->exists ? 'Edit produk' : 'Tambah produk' }}</h1></div><a href="{{ route('admin.products.index') }}" class="inline-flex min-h-11 items-center rounded-full border border-[#17383B]/20 bg-white px-5 font-bold text-[#17383B]">Kembali ke produk</a></header>
+    <form method="POST" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}" enctype="multipart/form-data" class="space-y-6">
+        @csrf @if ($product->exists) @method('PUT') @endif
+        <section class="space-y-5 rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-8"><div><h2 class="text-lg font-extrabold text-[#17383B]">Informasi produk</h2><p class="mt-1 text-sm text-[#17383B]/65">Atur identitas dan status produk. Harga dikelola terpisah dalam konfigurasi harga.</p></div>
+            <div class="grid gap-5 sm:grid-cols-2">
+                <label class="block text-sm font-bold text-[#17383B]">Nama produk<input name="name" value="{{ old('name', $product->name) }}" required maxlength="160" class="mt-2 block w-full">@error('name')<span class="mt-1 block text-sm text-red-700">{{ $message }}</span>@enderror</label>
+                <label class="block text-sm font-bold text-[#17383B]">Kategori<select name="category_id" required class="mt-2 block w-full"><option value="">Pilih kategori aktif</option>@foreach ($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}{{ $category->is_active ? '' : ' (nonaktif)' }}</option>@endforeach</select>@error('category_id')<span class="mt-1 block text-sm text-red-700">{{ $message }}</span>@enderror</label>
+                <label class="block text-sm font-bold text-[#17383B]">Slug (opsional)<input name="slug" value="{{ old('slug', $product->slug) }}" maxlength="180" class="mt-2 block w-full">@error('slug')<span class="mt-1 block text-sm text-red-700">{{ $message }}</span>@enderror</label>
+                <label class="block text-sm font-bold text-[#17383B]">Model harga<select name="price_model" required class="mt-2 block w-full">@foreach (\App\Services\Catalog\CatalogData::PRICE_MODELS as $model => $label)<option value="{{ $model }}" @selected(old('price_model', $product->price_model ?: 'quotation') === $model)>{{ $label }}</option>@endforeach</select></label>
+                <label class="block text-sm font-bold text-[#17383B]">Status<select name="status" required class="mt-2 block w-full"><option value="draft" @selected(old('status', $product->status ?: 'draft') === 'draft')>Draft</option><option value="active" @selected(old('status', $product->status) === 'active')>Aktif</option><option value="archived" @selected(old('status', $product->status) === 'archived')>Diarsipkan</option></select></label>
+                <label class="flex min-h-11 items-center gap-3 pt-5 text-sm font-semibold text-[#17383B]"><input type="checkbox" name="allows_direct_purchase" value="1" @checked(old('allows_direct_purchase', $product->allows_direct_purchase))> Bisa dipesan langsung</label>
+                <label class="block text-sm font-bold text-[#17383B] sm:col-span-2">Deskripsi<textarea name="description" rows="4" class="mt-2 block w-full">{{ old('description', $product->description) }}</textarea>@error('description')<span class="mt-1 block text-sm text-red-700">{{ $message }}</span>@enderror</label>
             </div>
-        </form>
-
-        @if ($editing && $images->isNotEmpty())
-            <section class="rounded-3xl border border-[#181818]/10 bg-white p-5 sm:p-6">
-                <h2 class="text-lg font-black tracking-tight text-[#181818]">Gambar Tersimpan</h2>
-
-                <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    @foreach ($images as $image)
-                        <article class="overflow-hidden rounded-2xl border border-[#181818]/10">
-                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($image->path) }}"
-                                 alt="{{ $image->alt_text ?: $product->name }}" class="h-36 w-full object-cover">
-
-                            <div class="flex flex-wrap items-center justify-between gap-2 p-3">
-                                <span @class([
-                                    'text-xs font-bold',
-                                    'text-[#14747b]' => $image->is_primary,
-                                    'text-[#181818]/50' => ! $image->is_primary,
-                                ])>
-                                    {{ $image->is_primary ? 'Foto utama' : 'Foto tambahan' }}
-                                </span>
-
-                                <div class="flex flex-wrap items-center gap-2">
-                                    @unless ($image->is_primary)
-                                        <form method="POST" action="{{ route('admin.products.images.primary', [$product, $image]) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="text-xs font-bold text-[#124f53] hover:underline">Jadikan utama</button>
-                                        </form>
-                                    @endunless
-
-                                    <form method="POST" action="{{ route('admin.products.images.destroy', [$product, $image]) }}"
-                                          onsubmit="return confirm('Hapus gambar ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-xs font-bold text-[#b3261e] hover:underline">Hapus</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </article>
-                    @endforeach
-                </div>
-            </section>
-        @endif
-    </div>
+        </section>
+        <section class="space-y-4 rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-8"><div><h2 class="text-lg font-extrabold text-[#17383B]">Spesifikasi</h2><p class="mt-1 text-sm text-[#17383B]/65">Tambahkan detail seperti bahan, ukuran, atau finishing.</p></div>
+            <div class="grid gap-3 sm:grid-cols-2">@php($specs = old('specifications', $product->specifications ?? [])) @forelse ($specs as $key => $value)<label class="block text-sm font-semibold">{{ $key }}<input name="specifications[{{ $key }}]" value="{{ $value }}" class="mt-1 block w-full"></label>@empty<label class="block text-sm font-semibold">Bahan<input name="specifications[Bahan]" class="mt-1 block w-full" placeholder="Contoh: isi setelah dikonfirmasi"></label><label class="block text-sm font-semibold">Ukuran<input name="specifications[Ukuran]" class="mt-1 block w-full"></label>@endforelse</div>
+        </section>
+        <section class="space-y-4 rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-8"><div><h2 class="text-lg font-extrabold text-[#17383B]">Foto produk</h2><p class="mt-1 text-sm text-[#17383B]/65">Maksimal 12 foto, JPG/PNG/WebP hingga 5 MB per file. Foto pertama otomatis menjadi foto utama jika belum ada foto utama.</p></div>
+            @if ($product->exists && $product->images->isNotEmpty())<div class="grid gap-4 sm:grid-cols-3">@foreach ($product->images as $image)<label class="rounded-2xl border border-[#17383B]/10 p-3"><img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($image->path) }}" alt="{{ $image->alt_text }}" class="aspect-[4/3] w-full rounded-xl object-cover"><span class="mt-3 flex items-center gap-2 text-sm"><input type="radio" name="primary_existing_image" value="{{ $image->id }}" @checked($image->is_primary)> Foto utama</span><span class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="remove_images[]" value="{{ $image->id }}"> Hapus foto</span></label>@endforeach</div>@endif
+            <label class="block text-sm font-bold">Tambah foto<input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple class="mt-2 block w-full"></label>
+            @error('images')<p class="text-sm font-medium text-red-700">{{ $message }}</p>@enderror
+        </section>
+        <section class="space-y-4 rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-8"><div><h2 class="text-lg font-extrabold text-[#17383B]">Opsi produk</h2><p class="mt-1 text-sm text-[#17383B]/65">Isi nilai dipisahkan dengan baris baru atau tanda |. Opsi yang dihapus dinonaktifkan agar histori transaksi tetap aman.</p></div>
+            @foreach ($optionGroups as $index => $group)<div class="grid gap-4 rounded-2xl bg-[#F8F8F8] p-4 sm:grid-cols-2"><label class="block text-sm font-semibold">Nama grup<input name="option_groups[{{ $index }}][name]" value="{{ $group->name }}" class="mt-1 block w-full"></label><label class="block text-sm font-semibold">Nilai opsi<textarea name="option_groups[{{ $index }}][values]" rows="3" class="mt-1 block w-full">{{ $group->values->where('is_active', true)->pluck('label')->implode("\n") }}</textarea></label><label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" name="option_groups[{{ $index }}][required]" value="1" @checked($group->is_required)> Wajib dipilih</label></div>@endforeach
+            @php($newGroup = $optionGroups->count())<div class="grid gap-4 rounded-2xl bg-[#F8F8F8] p-4 sm:grid-cols-2"><label class="block text-sm font-semibold">Grup opsi baru<input name="option_groups[{{ $newGroup }}][name]" class="mt-1 block w-full" placeholder="Contoh: Finishing"></label><label class="block text-sm font-semibold">Nilai opsi<textarea name="option_groups[{{ $newGroup }}][values]" rows="3" class="mt-1 block w-full" placeholder="Matte | Glossy"></textarea></label><label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" name="option_groups[{{ $newGroup }}][required]" value="1"> Wajib dipilih</label></div>
+        </section>
+        <div class="flex flex-wrap gap-3"><button type="submit" class="min-h-12 rounded-full bg-[#17383B] px-6 font-bold text-white">Simpan produk</button><a href="{{ route('admin.products.index') }}" class="inline-flex min-h-12 items-center rounded-full border border-[#17383B]/20 bg-white px-6 font-bold text-[#17383B]">Batal</a></div>
+    </form>
+</div>
 @endsection

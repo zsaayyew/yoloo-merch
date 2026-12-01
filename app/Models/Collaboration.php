@@ -9,37 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['partner_name', 'description', 'logo_path', 'website_url', 'is_published', 'sort_order'])]
 class Collaboration extends Model
 {
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'is_published' => 'boolean',
-        ];
-    }
-
-    /**
-     * Scope a query to published collaborations only.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopePublished(Builder $query): Builder
-    {
-        return $query->where('is_published', true);
-    }
-
-    /**
-     * Scope a query to the display order.
-     *
-     * @param  Builder<$this>  $query
-     * @return Builder<$this>
-     */
-    public function scopeOrdered(Builder $query): Builder
-    {
-        return $query->orderBy('sort_order')->orderByDesc('id');
-    }
+    protected $fillable = ['organization_name', 'merchandise_type', 'short_description', 'logo_path', 'result_images', 'permission_reference', 'permission_date', 'status', 'sort_order'];
+    protected function casts(): array { return ['result_images' => 'array', 'permission_date' => 'date']; }
+    public function scopePublished($query) { return $query->where('status', 'published'); }
 }

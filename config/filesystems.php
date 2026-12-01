@@ -41,7 +41,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Use same-origin URLs by default so uploads work on Laragon virtual hosts
+            // and other local domains even when APP_URL still points to localhost.
+            // Set PUBLIC_STORAGE_URL when uploads are served from a CDN or separate host.
+            'url' => env('PUBLIC_STORAGE_URL') ?: '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

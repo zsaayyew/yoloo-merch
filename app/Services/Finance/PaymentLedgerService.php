@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Finance;
 
 use App\Enums\PaymentStatus;
+use App\Models\Order;
 
 /**
  * PRD-05 FIN | FIN-FR-008, FIN-FR-019 | FIN-BR-005, 006, 008, 019
@@ -26,6 +27,28 @@ class PaymentLedgerService
     public const REFUND_PARTIAL = 'partial';
 
     public const REFUND_FULL = 'full';
+
+    /** Hitung ledger dari sumber payment/refund dan sync status turunan pada order. */
+    public function summarizeOrder(Order $order): array
+    {
+        $validPayments = (int) $order->payments()->where('status', 'valid')->sum('amount');
+        $completedRefunds = (int) $order->refunds()->where('status', 'completed')->sum('amount');
+
+        return $this->summarize((int) $order->total, $validPayments, $completedRefunds);
+    }
+
+    /** Panggil dalam transaksi DB setelah payment/refund/total berubah. */
+    public function syncOrderStatus(Order $order): array
+    {
+        $summary = $this->summarizeOrder($order);
+        $status = $summary['payment_status'];
+
+        if ($order->payment_status !== $status) {
+            $order->forceFill(['payment_status' => $status])->save();
+        }
+
+        return $summary;
+    }
 
     /**
      * @param  int  $totalBill               Total tagihan transaksi (orders.total).

@@ -26,7 +26,7 @@
 
         @if ($customer)
             @php
-                $waText = "Halo {$customer->name}, berikut penawaran untuk request {$orderRequest->code}:\n"
+                $waText = "Halo {$orderRequest->customer_name_snapshot}, berikut penawaran untuk request {$orderRequest->code}:\n"
                     .'Total: '.Money::format($orderRequest->quotation_amount)."\n"
                     .($orderRequest->quotation_terms ? "Syarat: {$orderRequest->quotation_terms}\n" : '')
                     .'Mohon konfirmasi jika setuju. Terima kasih.';

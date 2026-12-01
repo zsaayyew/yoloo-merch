@@ -11,23 +11,12 @@ class CancelOrderRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->isOwner() ?? false;
     }
 
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        return [
-            'reason' => ['required', 'string', 'max:500'],
-        ];
-    }
-
-    /** @return array<string, string> */
-    public function messages(): array
-    {
-        return [
-            'reason.required' => 'Alasan pembatalan wajib diisi.',
-            'reason.max' => 'Alasan maksimal 500 karakter.',
-        ];
+        return ['reason' => ['required', 'string', 'min:5', 'max:2000']];
     }
 }

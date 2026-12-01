@@ -3,140 +3,80 @@
 namespace App\Http\Controllers\Admin\Account;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Account\UserRequest;
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    use AuthorizesRequests;
-
-    /**
-     * Display a listing of the admin accounts (PAGE-ADM-006, ADM-FR-009).
-     */
     public function index(): View
     {
-        $this->authorize('viewAny', User::class);
+        Gate::authorize('viewAny', User::class);
 
         return view('admin.users.index', [
-            'users' => User::query()->with('role')->orderBy('name')->get(),
+            'users' => User::query()->with('role')->whereHas('role', fn ($query) => $query->where('name', Role::ADMIN))
+                ->orderBy('name')->paginate(20),
         ]);
     }
 
-    /**
-     * Show the form for creating a new admin account.
-     */
     public function create(): View
     {
-        $this->authorize('create', User::class);
+        Gate::authorize('create', User::class);
 
-        return view('admin.users.form', [
-            'user' => new User(['is_active' => true]),
-            'roles' => $this->roles(),
-        ]);
+        return view('admin.users.form', ['user' => new User]);
     }
 
-    /**
-     * Store a newly created admin account.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(UserRequest $request, AuditLogger $audit): RedirectResponse
     {
-        $this->authorize('create', User::class);
+        Gate::authorize('create', User::class);
+        $adminRole = Role::query()->where('name', Role::ADMIN)->firstOrFail();
+        $data = $request->validated();
+        $data['role_id'] = $adminRole->id;
+        $data['is_active'] = true;
+        $user = User::create($data);
+        $audit->log('user.admin_created', $user, null, ['email' => ['old' => null, 'new' => $user->email]]);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:160', 'unique:users,email'],
-            'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-
-        $data['is_active'] = $request->boolean('is_active');
-
-        User::query()->create($data);
-
-        return redirect()
-            ->route('admin.users.index')
-            ->with('status', 'Akun admin berhasil dibuat.');
+        return redirect()->route('admin.users.index')->with('success', 'Akun Admin berhasil dibuat.');
     }
 
-    /**
-     * Show the form for editing the given admin account.
-     */
     public function edit(User $user): View
     {
-        $this->authorize('update', $user);
+        Gate::authorize('update', $user);
 
-        return view('admin.users.form', [
-            'user' => $user,
-            'roles' => $this->roles(),
-        ]);
+        return view('admin.users.form', compact('user'));
     }
 
-    /**
-     * Update the given admin account.
-     */
-    public function update(Request $request, User $user): RedirectResponse
+    public function update(UserRequest $request, User $user, AuditLogger $audit): RedirectResponse
     {
-        $this->authorize('update', $user);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:160', Rule::unique('users', 'email')->ignore($user->id)],
-            'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-        ]);
-
-        if ($user->isOwner() && (int) $data['role_id'] !== (int) $user->role_id) {
-            return back()->withErrors([
-                'role_id' => 'Role akun Owner tidak dapat diubah.',
-            ])->withInput();
-        }
-
-        $data['is_active'] = $request->boolean('is_active');
-
-        if ($user->id === $request->user()?->id && ! $data['is_active']) {
-            return back()->withErrors([
-                'is_active' => 'Anda tidak dapat menonaktifkan akun yang sedang Anda pakai.',
-            ])->withInput();
-        }
-
-        if (blank($data['password'] ?? null)) {
-            unset($data['password']);
-        }
-
+        Gate::authorize('update', $user);
+        $before = ['name' => $user->name, 'email' => $user->email, 'is_active' => $user->is_active];
+        $data = $request->safe()->only(['name', 'email', 'is_active']);
+        if (filled($request->validated('password'))) $data['password'] = $request->validated('password');
         $user->update($data);
+        $audit->log('user.admin_updated', $user, null, [
+            'name' => ['old' => $before['name'], 'new' => $user->name],
+            'email' => ['old' => $before['email'], 'new' => $user->email],
+            'is_active' => ['old' => $before['is_active'], 'new' => $user->is_active],
+        ]);
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('status', 'Akun admin berhasil diperbarui.');
+        return redirect()->route('admin.users.index')->with('success', 'Data akun Admin berhasil diperbarui.');
     }
 
-    /**
-     * Remove the given admin account.
-     */
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(User $user, AuditLogger $audit): RedirectResponse
     {
-        $this->authorize('delete', $user);
+        Gate::authorize('delete', $user);
+        if ($user->id === auth()->id()) {
+            return back()->with('error', 'Akun yang sedang digunakan tidak dapat dinonaktifkan.');
+        }
 
-        $user->delete();
+        $wasActive = $user->is_active;
+        $user->update(['is_active' => false]);
+        $audit->log('user.admin_deactivated', $user, null, ['is_active' => ['old' => $wasActive, 'new' => false]]);
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('status', 'Akun admin berhasil dihapus.');
-    }
-
-    /**
-     * Get the roles that can be assigned from the dashboard.
-     *
-     * @return Collection<int, Role>
-     */
-    private function roles()
-    {
-        return Role::query()->whereIn('name', [Role::ADMIN, Role::OWNER])->orderBy('label')->get();
+        return redirect()->route('admin.users.index')->with('success', 'Akun Admin dinonaktifkan. Riwayat akun tetap tersimpan.');
     }
 }

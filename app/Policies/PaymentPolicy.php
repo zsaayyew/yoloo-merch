@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Payment;
+use App\Models\Role;
 use App\Models\User;
 
 /**
@@ -13,27 +14,22 @@ class PaymentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function view(User $user, Payment $payment): bool
     {
-        return true;
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function create(User $user): bool
     {
-        return true;
-    }
-
-    public function void(User $user, Payment $payment): bool
-    {
-        return $user->isOwner();
+        return $user->hasRole(Role::ADMIN, Role::OWNER);
     }
 
     public function update(User $user, Payment $payment): bool
     {
-        return false;
+        return $user->isOwner();
     }
 
     public function delete(User $user, Payment $payment): bool

@@ -2,7 +2,7 @@
     PAGE-CP-001 - Beranda
     Domain  : PRD-01 CP  - Company Profile (Bertrand)
     Catatan : Route /. Urutan section sesuai PAGE-CP-001; navbar dan footer dari layout.
-    Status  : section statis terimplementasi; preview data menunggu ADM/CAT.
+    Status  : katalog, pengaturan website, galeri, ulasan, dan kolaborasi membaca data ADM/CAT.
 --}}
 @extends('layouts.public')
 

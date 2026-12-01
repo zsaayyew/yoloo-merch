@@ -1,65 +1,6 @@
-{{--
-    PAGE-FIN-005 - Section 'refunds' (Detail Order)
-    Domain  : PRD-05 FIN - Sales, Transaction & Finance (Zhaqtiawan)
-    Catatan : Variabel dari OrderController::show: $refunds, $payments, $refundable, $isOwner.
-              Refund hanya dicatat Owner dan terhubung ke payment sumber. Sistem tidak mengirim uang.
-    Status  : diimplementasikan (FIN-FR-019).
---}}
-@php $rp = fn (int $amount): string => 'Rp'.number_format($amount, 0, ',', '.'); @endphp
-<section class="rounded-xl border border-gray-200 bg-white p-4">
-    <h2 class="text-base font-semibold text-gray-900">Refund</h2>
-
-    @if ($errors->refund->any())
-        <ul class="mt-3 list-disc space-y-1 rounded-lg bg-red-50 px-8 py-2 text-sm text-red-800" role="alert">
-            @foreach ($errors->refund->all() as $message)
-                <li>{{ $message }}</li>
-            @endforeach
-        </ul>
+<section class="rounded-3xl border border-[#17383B]/10 bg-white p-5 shadow-sm sm:p-6"><div><h2 class="text-lg font-black text-[#17383B]">Refund</h2><p class="mt-1 text-sm text-[#17383B]/65">Refund mencatat dana yang sudah benar-benar dikembalikan secara manual. Hanya Owner yang dapat menambahnya.</p></div>
+    @if(auth()->user()->isOwner())
+        <div class="mt-5 grid gap-4 lg:grid-cols-2">@foreach($order->payments->where('status','valid') as $payment)@php($refunded=(int)$payment->refunds->where('status','completed')->sum('amount')) @if($payment->amount>$refunded)<form method="POST" action="{{ route('admin.payments.refunds.store',$payment) }}" class="space-y-3 rounded-2xl bg-[#F7FAF9] p-4">@csrf<h3 class="font-bold text-[#17383B]">Refund dari payment #{{ $payment->id }} <span class="font-normal text-[#17383B]/60">· saldo Rp {{ number_format($payment->amount-$refunded,0,',','.') }}</span></h3><div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-bold">Tanggal refund<input type="datetime-local" name="refunded_at" required value="{{ old('refunded_at',now()->format('Y-m-d\TH:i')) }}" class="mt-1 min-h-10 w-full rounded-lg border border-[#17383B]/20 px-2"></label><label class="text-xs font-bold">Nominal (Rp)<input type="number" name="amount" min="1" max="{{ $payment->amount-$refunded }}" required class="mt-1 min-h-10 w-full rounded-lg border border-[#17383B]/20 px-2"></label><label class="text-xs font-bold">Metode pengembalian<input name="method_code" required maxlength="30" placeholder="Metode manual" class="mt-1 min-h-10 w-full rounded-lg border border-[#17383B]/20 px-2"></label><label class="text-xs font-bold">Referensi (opsional)<input name="reference" maxlength="150" class="mt-1 min-h-10 w-full rounded-lg border border-[#17383B]/20 px-2"></label></div><label class="block text-xs font-bold">Alasan<textarea name="reason" required minlength="5" maxlength="2000" rows="2" class="mt-1 w-full rounded-lg border border-[#17383B]/20 px-3 py-2"></textarea></label><button onclick="return confirm('Pastikan dana sudah dikembalikan kepada pelanggan.')" class="min-h-10 rounded-full bg-[#17383B] px-4 text-sm font-bold text-white">Catat refund selesai</button></form>@endif @endforeach</div>
     @endif
-
-    @if ($refunds->isEmpty())
-        <p class="mt-3 text-sm text-gray-500">Belum ada refund yang dicatat.</p>
-    @else
-        <div class="mt-3 overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                <thead class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <tr>
-                        <th class="py-2 pr-4">Tanggal</th>
-                        <th class="py-2 pr-4">Dari pembayaran</th>
-                        <th class="py-2 pr-4 text-right">Nominal</th>
-                        <th class="py-2 pr-4">Metode</th>
-                        <th class="py-2 pr-4">Alasan</th>
-                        <th class="py-2 pr-4">Status</th>
-                        <th class="py-2">Dicatat oleh</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @foreach ($refunds as $refund)
-                        <tr class="align-top">
-                            <td class="whitespace-nowrap py-2 pr-4">{{ $refund->refund_date?->format('d/m/Y') }}</td>
-                            <td class="py-2 pr-4">
-                                {{ $refund->payment?->payment_date?->format('d/m/Y') }}
-                                ({{ $rp((int) ($refund->payment?->amount ?? 0)) }})
-                            </td>
-                            <td class="whitespace-nowrap py-2 pr-4 text-right">{{ $rp((int) $refund->amount) }}</td>
-                            <td class="py-2 pr-4">{{ $refund->method }}@if ($refund->reference) <span class="block text-xs text-gray-500">{{ $refund->reference }}</span>@endif</td>
-                            <td class="py-2 pr-4">{{ $refund->reason }}</td>
-                            <td class="py-2 pr-4">{{ $refund->status->label() }}</td>
-                            <td class="py-2">{{ $refund->recordedBy?->name ?? '-' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-
-    @if ($isOwner)
-        @foreach ($payments as $payment)
-            @if (($refundable[$payment->id] ?? 0) > 0)
-                @include('admin.orders.modals.refund-form', ['payment' => $payment, 'max' => $refundable[$payment->id]])
-            @endif
-        @endforeach
-    @else
-        <p class="mt-3 text-sm text-gray-500">Refund hanya dapat dicatat oleh Owner.</p>
-    @endif
+    <div class="mt-5 overflow-x-auto rounded-2xl border border-[#17383B]/10"><table class="w-full min-w-[700px] text-left text-sm"><thead class="bg-[#F2F8F7] text-xs uppercase tracking-wide text-[#17383B]/65"><tr><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Sumber payment</th><th class="px-4 py-3">Nominal</th><th class="px-4 py-3">Metode / referensi</th><th class="px-4 py-3">Alasan</th><th class="px-4 py-3">Status</th></tr></thead><tbody class="divide-y divide-[#17383B]/8">@forelse($order->refunds as $refund)<tr><td class="px-4 py-3">{{ $refund->refunded_at?->format('d/m/Y H:i') }}</td><td class="px-4 py-3">#{{ $refund->payment_id }}</td><td class="px-4 py-3 font-bold">Rp {{ number_format($refund->amount,0,',','.') }}</td><td class="px-4 py-3">{{ $refund->method_code }}<span class="mt-1 block text-xs text-[#17383B]/60">{{ $refund->reference ?: '—' }}</span></td><td class="px-4 py-3">{{ $refund->reason }}</td><td class="px-4 py-3">{{ $refund->status==='completed'?'Selesai':'Dibatalkan' }}</td></tr>@empty<tr><td colspan="6" class="px-4 py-8 text-center text-[#17383B]/60">Belum ada refund.</td></tr>@endforelse</tbody></table></div>
 </section>

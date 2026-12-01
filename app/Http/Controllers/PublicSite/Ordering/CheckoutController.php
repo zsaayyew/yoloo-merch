@@ -126,7 +126,7 @@ class CheckoutController extends Controller
 
         return view('public.orders.success', [
             'order' => $order,
-            'whatsappUrl' => $this->submissionService->whatsappUrl($order->code, $order->customer->name),
+            'whatsappUrl' => $this->submissionService->whatsappUrl($order->code, $order->customer_name_snapshot ?? $order->customer->name),
         ]);
     }
 

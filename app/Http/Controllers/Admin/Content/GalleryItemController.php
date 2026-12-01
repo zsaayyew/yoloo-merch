@@ -3,131 +3,132 @@
 namespace App\Http\Controllers\Admin\Content;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Content\GalleryItemRequest;
 use App\Models\GalleryCategory;
 use App\Models\GalleryItem;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use RuntimeException;
+use Throwable;
 
 class GalleryItemController extends Controller
 {
-    /**
-     * Display a listing of the gallery items (ADM-FR-007).
-     */
     public function index(): View
     {
         return view('admin.content.gallery.index', [
-            'items' => GalleryItem::query()->with('category')->ordered()->get(),
+            'galleryItems' => GalleryItem::with(['category', 'photos'])->orderBy('sort_order')->orderByDesc('id')->paginate(15),
         ]);
     }
 
-    /**
-     * Show the form for creating a new gallery item.
-     */
     public function create(): View
     {
-        return view('admin.content.gallery.form', [
-            'item' => new GalleryItem(['is_published' => true]),
-            'categories' => GalleryCategory::query()->ordered()->get(),
-        ]);
+        return view('admin.content.gallery.form', ['galleryItem' => new GalleryItem, 'categories' => GalleryCategory::where('is_active', true)->orderBy('sort_order')->get()]);
     }
 
-    /**
-     * Store a newly created gallery item.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(GalleryItemRequest $request): RedirectResponse
     {
-        GalleryItem::query()->create($this->validated($request));
+        $data = $request->validated();
+        $storedPaths = [];
+        try {
+            $item = DB::transaction(function () use ($request, $data, &$storedPaths) {
+                $item = GalleryItem::create($this->itemData($data));
+                $storedPaths = $this->storePhotos($request, $item);
 
-        return redirect()
-            ->route('admin.content.gallery.index')
-            ->with('status', 'Item galeri berhasil ditambahkan.');
+                return $item;
+            });
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+
+        return redirect()->route('admin.content.gallery.edit', $item)->with('success', 'Karya galeri berhasil disimpan.');
     }
 
-    /**
-     * Show the form for editing the given gallery item.
-     */
     public function edit(GalleryItem $gallery): View
     {
         return view('admin.content.gallery.form', [
-            'item' => $gallery,
-            'categories' => GalleryCategory::query()->ordered()->get(),
+            'galleryItem' => $gallery->load('photos'),
+            'categories' => GalleryCategory::where('is_active', true)->orderBy('sort_order')->get(),
         ]);
     }
 
-    /**
-     * Update the given gallery item.
-     */
-    public function update(Request $request, GalleryItem $gallery): RedirectResponse
+    public function update(GalleryItemRequest $request, GalleryItem $gallery): RedirectResponse
     {
-        $gallery->update($this->validated($request, $gallery));
+        $data = $request->validated();
+        $addedPaths = [];
+        try {
+            $removedPaths = DB::transaction(function () use ($request, $data, $gallery, &$addedPaths) {
+                $gallery->update($this->itemData($data, $gallery));
+                $paths = [];
+                foreach ($request->input('remove_photos', []) as $photoId) {
+                    $photo = $gallery->photos()->find($photoId);
+                    if ($photo) {
+                        $paths[] = $photo->path;
+                        $photo->delete();
+                    }
+                }
+                $addedPaths = $this->storePhotos($request, $gallery);
 
-        return redirect()
-            ->route('admin.content.gallery.index')
-            ->with('status', 'Item galeri berhasil diperbarui.');
+                return $paths;
+            });
+        } catch (Throwable $exception) {
+            foreach ($addedPaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+        foreach ($removedPaths as $path) Storage::disk('public')->delete($path);
+
+        return back()->with('success', 'Karya galeri berhasil diperbarui.');
     }
 
-    /**
-     * Toggle the publication state of the given gallery item.
-     */
-    public function publish(GalleryItem $gallery): RedirectResponse
-    {
-        $gallery->update(['is_published' => ! $gallery->is_published]);
-
-        return redirect()
-            ->route('admin.content.gallery.index')
-            ->with('status', $gallery->is_published
-                ? 'Item galeri ditampilkan di website.'
-                : 'Item galeri disembunyikan dari website.');
-    }
-
-    /**
-     * Remove the given gallery item.
-     */
     public function destroy(GalleryItem $gallery): RedirectResponse
     {
-        if ($gallery->image_path) {
-            Storage::disk('public')->delete($gallery->image_path);
-        }
-
+        $paths = $gallery->photos->pluck('path');
         $gallery->delete();
+        foreach ($paths as $path) Storage::disk('public')->delete($path);
 
-        return redirect()
-            ->route('admin.content.gallery.index')
-            ->with('status', 'Item galeri berhasil dihapus.');
+        return redirect()->route('admin.content.gallery.index')->with('success', 'Karya galeri berhasil dihapus.');
     }
 
-    /**
-     * Validate the gallery item payload.
-     *
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request, ?GalleryItem $item = null): array
+    private function itemData(array $data, ?GalleryItem $item = null): array
     {
-        $data = $request->validate([
-            'gallery_category_id' => ['nullable', 'integer', 'exists:gallery_categories,id'],
-            'title' => ['required', 'string', 'max:160'],
-            'caption' => ['nullable', 'string', 'max:500'],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-        ]);
+        $slug = $data['slug'] ?? '';
+        if ($slug === '') $slug = Str::slug($data['title']);
+        $baseSlug = $slug;
+        $suffix = 2;
+        while (GalleryItem::where('slug', $slug)->when($item, fn ($query) => $query->where('id', '!=', $item->getKey()))->exists()) $slug = $baseSlug.'-'.$suffix++;
 
-        $data['is_published'] = $request->boolean('is_published');
-        $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
-        unset($data['image']);
+        return [
+            'gallery_category_id' => $data['gallery_category_id'] ?? null,
+            'title' => $data['title'],
+            'slug' => $slug,
+            'description' => $data['description'] ?? null,
+            'status' => $data['status'],
+            'sort_order' => $data['sort_order'] ?? 0,
+        ];
+    }
 
-        $image = $request->file('image');
-
-        if ($image instanceof UploadedFile) {
-            if ($item?->image_path) {
-                Storage::disk('public')->delete($item->image_path);
+    private function storePhotos(GalleryItemRequest $request, GalleryItem $item): array
+    {
+        $storedPaths = [];
+        try {
+            foreach ($request->file('photos', []) as $index => $file) {
+                $path = $file->store('gallery', 'public');
+                if (! $path) throw new RuntimeException('Foto galeri gagal disimpan.');
+                $storedPaths[] = $path;
+                $item->photos()->create([
+                    'path' => $path,
+                    'alt_text' => $request->input("photo_alt.{$index}") ?: $item->title,
+                    'sort_order' => (int) $item->photos()->max('sort_order') + 1,
+                ]);
             }
-
-            $data['image_path'] = $image->store('gallery', 'public');
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) Storage::disk('public')->delete($path);
+            throw $exception;
         }
 
-        return $data;
+        return $storedPaths;
     }
 }

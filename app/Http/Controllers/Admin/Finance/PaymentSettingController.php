@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\UpdateQrisSettingRequest;
+use App\Http\Requests\Admin\Finance\PaymentSettingRequest;
 use App\Models\PaymentMethodConfiguration;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * PRD-05 FIN - Pengaturan QRIS (FIN-FR-020).
@@ -20,89 +19,67 @@ use Illuminate\View\View;
  */
 class PaymentSettingController extends Controller
 {
-    public function index(Request $request): View
+    public function show(): View
     {
         Gate::authorize('viewAny', PaymentMethodConfiguration::class);
+        $configuration = PaymentMethodConfiguration::query()->where('method_code', 'qris')->first()
+            ?? new PaymentMethodConfiguration(['method_code' => 'qris', 'is_active' => true]);
 
-        $config = PaymentMethodConfiguration::qris()->load('updatedBy');
-
-        return view('admin.payment-settings.index', [
-            'config' => $config,
-            'canEdit' => $request->user()->can('update', $config),
-        ]);
+        return view('admin.payment-settings.show', compact('configuration'));
     }
 
-    public function update(UpdateQrisSettingRequest $request, AuditLogger $audit): RedirectResponse
+    public function update(PaymentSettingRequest $request, AuditLogger $audit): RedirectResponse
     {
-        $config = PaymentMethodConfiguration::qris();
+        $configuration = PaymentMethodConfiguration::query()->where('method_code', 'qris')->first()
+            ?? new PaymentMethodConfiguration(['method_code' => 'qris']);
+        Gate::authorize($configuration->exists ? 'update' : 'create', $configuration->exists ? $configuration : PaymentMethodConfiguration::class);
 
-        $oldPath = $config->qr_image_path;
-        $newPath = $oldPath;
+        $old = $configuration->only(['qris_identifier', 'media_path', 'instruction_text', 'is_active']);
+        $newPath = $configuration->media_path;
+        $uploadedPath = $request->file('qris_image')?->store('qris', 'local');
 
-        if ($request->hasFile('qr_image')) {
-            $newPath = $request->file('qr_image')->store('payment-settings', 'public');
-        } elseif ($request->boolean('remove_image')) {
-            $newPath = null;
+        if ($uploadedPath) $newPath = $uploadedPath;
+        elseif ($request->boolean('remove_image')) $newPath = null;
+
+        $identifier = trim((string) $request->validated('qris_identifier')) ?: null;
+        if ($request->boolean('is_active') && ! $identifier && ! $newPath) {
+            return back()->withInput()->withErrors(['qris_identifier' => 'Masukkan identitas QRIS atau unggah gambar QRIS.']);
         }
 
         try {
-            DB::transaction(function () use ($request, $config, $newPath, $audit) {
-                $config->fill(Arr::only($request->validated(), [
-                    'label', 'is_active', 'account_name', 'account_identifier', 'instructions',
-                ]));
-                $config->qr_image_path = $newPath;
-                $config->updated_by_user_id = $request->user()->getKey();
+            DB::transaction(function () use ($configuration, $request, $audit, $old, $identifier, $newPath): void {
+                $configuration->fill([
+                    'method_code' => 'qris',
+                    'qris_identifier' => $identifier,
+                    'media_path' => $newPath,
+                    'instruction_text' => trim($request->validated('instruction_text')),
+                    'is_active' => $request->boolean('is_active'),
+                    'updated_by_user_id' => $request->user()->id,
+                ])->save();
 
-                $changes = $this->changes($config);
-                $config->save();
-
-                if ($changes !== []) {
-                    $audit->log('payment_setting.qris_updated', $config, null, $changes);
-                }
+                $audit->log('payment_settings.updated', $configuration, null, [
+                    'qris_identifier' => ['old' => $old['qris_identifier'] ?? null, 'new' => $identifier],
+                    'media_path' => ['old' => $old['media_path'] ?? null, 'new' => $newPath],
+                    'instruction_text' => ['old' => $old['instruction_text'] ?? null, 'new' => $configuration->instruction_text],
+                    'is_active' => ['old' => $old['is_active'] ?? null, 'new' => $configuration->is_active],
+                ]);
             });
-        } catch (\Throwable $e) {
-            // Gagal menyimpan: buang gambar baru supaya tidak menjadi file yatim.
-            if ($newPath !== null && $newPath !== $oldPath) {
-                Storage::disk('public')->delete($newPath);
-            }
-
-            throw $e;
+        } catch (\Throwable $exception) {
+            if ($uploadedPath) Storage::disk('local')->delete($uploadedPath);
+            report($exception);
+            return back()->withInput()->with('error', 'Pengaturan QRIS gagal disimpan. Konfigurasi sebelumnya tetap digunakan.');
         }
 
-        // Berhasil: buang gambar lama yang sudah tidak dipakai.
-        if ($oldPath !== null && $oldPath !== $newPath) {
-            Storage::disk('public')->delete($oldPath);
-        }
+        if (($old['media_path'] ?? null) && $old['media_path'] !== $newPath) Storage::disk('local')->delete($old['media_path']);
 
-        return redirect()
-            ->route('admin.payment-settings.index')
-            ->with('success', 'Pengaturan QRIS berhasil disimpan.');
+        return back()->with('success', 'Instruksi QRIS berhasil diperbarui. Admin dapat melihat konfigurasi aktif tanpa mengubahnya.');
     }
 
-    /** Ringkasan perubahan untuk audit log (isi gambar tidak dicatat, hanya ada/tidaknya). */
-    private function changes(PaymentMethodConfiguration $config): array
+    public function image(): StreamedResponse
     {
-        $changes = [];
+        $configuration = PaymentMethodConfiguration::query()->where('method_code', 'qris')->firstOrFail();
+        abort_unless($configuration->media_path && Storage::disk('local')->exists($configuration->media_path), 404);
 
-        foreach ($config->getDirty() as $field => $new) {
-            if (in_array($field, ['updated_by_user_id', 'updated_at'], true)) {
-                continue;
-            }
-
-            $old = $config->getOriginal($field);
-
-            if ($field === 'qr_image_path') {
-                $changes['qr_image'] = [
-                    'old' => $old ? 'ada' : 'tidak ada',
-                    'new' => $new ? 'ada' : 'tidak ada',
-                ];
-
-                continue;
-            }
-
-            $changes[$field] = ['old' => $old, 'new' => $new];
-        }
-
-        return $changes;
+        return Storage::disk('local')->response($configuration->media_path);
     }
 }

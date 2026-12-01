@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /*
  * Tabel   : gallery_categories
  * Domain  : PRD-04 ADM - Admin Dashboard & CMS (Taufik)
- * Catatan : kolom final ditambahkan migration 2026_11_27_000001_add_adm_cms_columns
- *           agar database yang sudah berjalan ikut terbarui tanpa kehilangan data.
+ * Kategori untuk pengelompokan portofolio galeri.
  */
 return new class extends Migration
 {
@@ -16,7 +15,10 @@ return new class extends Migration
     {
         Schema::create('gallery_categories', function (Blueprint $table) {
             $table->id();
-            // TODO: kolom sesuai Master PRD dan ERD final.
+            $table->string('name', 100);
+            $table->string('slug', 120)->unique();
+            $table->boolean('is_active')->default(true);
+            $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();
         });
     }
